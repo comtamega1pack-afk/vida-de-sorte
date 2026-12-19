@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vida de Sorte</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(circle at 30% 0,#2b2b6b,#11112a 70%) fixed;color:#fff;min-height:100vh}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 14px;color:#fff;background:#3949ab;font-weight:700}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.gold{background:linear-gradient(#ffd54f,#ffb300);color:#3a2a00}
+button.red{background:#c62828}button.green{background:#2e7d32}button.gray{background:#455a64}button.pink{background:#d81b60}
+button.sel{outline:3px solid #ffd54f}
+input,select{font:inherit;padding:10px;border-radius:10px;border:1px solid #556;background:#1b1b3a;color:#fff;width:100%}
+label{font-size:13px;color:#aab}
+.screen{display:none;max-width:1100px;margin:0 auto;padding:10px}.screen.on{display:block}
+.logo{font-size:34px;font-weight:900;text-align:center;margin:18px 0 4px;background:linear-gradient(90deg,#ffd54f,#ff7043,#ec407a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo.sm{font-size:24px;margin:6px 0}
+.sub{text-align:center;color:#aab;margin:0 0 14px}
+.card{background:#1d1d42;border:1px solid #33336b;border-radius:16px;padding:14px;margin:10px auto;max-width:520px}
+.card h3{margin:0 0 8px}.card>*{margin-bottom:8px}.card>*:last-child{margin-bottom:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+.big{width:100%;font-size:18px;padding:14px}
+.muted{color:#9aa;font-size:13px}
+.code{font-size:44px;font-weight:900;letter-spacing:8px;text-align:center;color:#ffd54f}
+.lp{display:flex;align-items:center;gap:8px;padding:5px 0}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-block;border:2px solid #fff;flex:none}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer;flex:none}
+.sw.sel{border-color:#fff}.sw.used{opacity:.25;pointer-events:none}
+.layout{display:grid;gap:10px}
+@media(min-width:980px){.layout{grid-template-columns:minmax(0,640px) 1fr;align-items:start}}
+.top{background:#1d1d42;border-radius:16px;padding:10px;margin-bottom:10px;display:grid;gap:8px}
+.turn{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;flex-wrap:wrap}
+.goal{font-size:12px;color:#aab;font-weight:500}
+.dice{display:flex;gap:8px;justify-content:center;align-items:center}
+.die{width:50px;height:50px;border-radius:12px;background:#fff;color:#111;font-size:30px;font-weight:900;display:grid;place-items:center;box-shadow:0 3px 0 #bbb}
+.die.shake{animation:shake .25s infinite}
+@keyframes shake{25%{transform:rotate(-14deg) translateY(-5px)}75%{transform:rotate(14deg) translateY(2px)}}
+.sum{font-size:22px;font-weight:900;color:#ffd54f;min-width:70px;text-align:center}
+.wait{text-align:center;color:#ccd;padding:8px}
+.jail{background:#37474f;border-radius:10px;padding:8px;text-align:center;font-weight:700}
+.ctl{display:grid;gap:6px}
+.mini{display:flex;gap:6px;flex-wrap:wrap}.mini button{flex:1;padding:6px 8px;font-size:13px;background:#2c2c5c}
+.board{position:relative;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);gap:2px;width:min(calc(100vw - 20px),640px);aspect-ratio:1;--c:calc(min(100vw - 20px,640px)/10);background:#0b0b20;padding:3px;border-radius:14px;margin:0 auto}
+.cell{position:relative;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;text-shadow:0 1px 2px #0008;overflow:hidden;min-width:0;min-height:0;cursor:pointer}
+.cell b{position:absolute;top:1px;left:3px;font-size:calc(var(--c)*.2);opacity:.9}
+.cell span{font-size:calc(var(--c)*.46);line-height:1;margin-top:calc(var(--c)*.08)}
+.cell.pulse{animation:pulse 1s;z-index:5}
+@keyframes pulse{0%{transform:scale(1)}40%{transform:scale(1.3);box-shadow:0 0 18px 6px #ffd54f}100%{transform:scale(1)}}
+#tokens{position:absolute;inset:3px;pointer-events:none}
+.tok{position:absolute;width:calc(var(--c)*.46);height:calc(var(--c)*.46);margin:calc(var(--c)*-.23) 0 0 calc(var(--c)*-.23);border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font-size:calc(var(--c)*.28);font-weight:900;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;transition:left .8s ease,top .8s ease;box-shadow:0 2px 5px #000a}
+.tok.cur{animation:bob .9s infinite;z-index:3}
+@keyframes bob{50%{transform:translateY(calc(var(--c)*-.1)) scale(1.15)}}
+.pl{position:relative;background:#1d1d42;border-radius:14px;padding:9px 10px;margin-bottom:8px;border-left:6px solid #888;cursor:pointer}
+.pl.cur{background:#2a2a63;box-shadow:0 0 0 2px #ffd54f}
+.pl.out{opacity:.45;filter:grayscale(1)}
+.pl .n{font-weight:800}.pl .m{display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin-top:3px}
+.pl .s{font-size:11px;color:#9aa;margin-top:2px}
+.float{position:absolute;right:10px;top:6px;font-weight:900;font-size:20px;animation:fl 1.5s forwards;pointer-events:none;text-shadow:0 0 4px #000}
+@keyframes fl{to{transform:translateY(-34px);opacity:0}}
+.log{background:#16163a;border-radius:14px;padding:8px 10px;font-size:13px;max-height:260px;overflow:auto}
+.log div{padding:3px 0;border-bottom:1px solid #2a2a5a}
+h4{margin:10px 0 6px}
+#overlay{position:fixed;inset:0;display:none;background:#000b;z-index:50;align-items:center;justify-content:center;padding:12px;overflow:auto}
+#overlay.on{display:flex}
+.modal{background:#1d1d42;border:1px solid #44448a;border-radius:16px;padding:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;display:grid;gap:10px}
+.modal h3{margin:0}
+.evbox{display:grid;gap:12px;justify-items:center;width:100%;max-width:360px}
+.who{font-weight:800}
+.cardx{width:min(86vw,320px);border-radius:18px;padding:14px;text-align:center;background:#fff;color:#222;border:6px solid var(--cc,#888);box-shadow:0 10px 30px #000a}
+.cardx.back{background:linear-gradient(135deg,#5e35b1,#ec407a);color:#fff;height:240px;display:grid;place-items:center;font-weight:900;font-size:26px;animation:pop .4s}
+.cardx.front{animation:flip .5s}
+@keyframes flip{from{transform:rotateY(90deg) scale(.7)}to{transform:rotateY(0) scale(1)}}
+@keyframes pop{from{transform:scale(.3) rotate(-20deg)}to{transform:scale(1)}}
+.chead{background:var(--cc);color:#fff;font-weight:900;border-radius:8px;padding:3px;letter-spacing:2px;font-size:13px}
+.cicon{font-size:56px;margin:6px 0}.cname{font-weight:900;font-size:19px}.cdesc{margin:6px 0;font-size:15px}
+.clines{list-style:none;padding:8px 0 0;margin:6px 0 0;border-top:2px dashed #ccc;text-align:left;font-size:14px;font-weight:600}
+.clines li{padding:2px 0}
+.heart,.conf{position:fixed;bottom:-40px;font-size:30px;animation:up 3s linear forwards;z-index:70;pointer-events:none}
+@keyframes up{to{transform:translateY(-115vh) rotate(360deg)}}
+.conf{top:-40px;bottom:auto;animation:down 3.5s linear forwards}
+@keyframes down{to{transform:translateY(115vh) rotate(540deg)}}
+.flash{animation:fr .8s}
+@keyframes fr{50%{box-shadow:inset 0 0 90px 35px #f44}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000d;padding:10px 16px;border-radius:12px;z-index:90;display:none;max-width:90vw;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.opt{display:flex;gap:6px;flex-wrap:wrap}.opt button{flex:1;min-width:48px}
+.leg{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px}
+.leg i{font-style:normal;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:20px;flex:none}
+</style></head><body>
+<div id="home" class="screen on"></div>
+<div id="lobby" class="screen"></div>
+<div id="game" class="screen">
+  <div class="layout">
+    <div><div class="top" id="top"></div><div class="board" id="board"></div></div>
+    <div><div id="side"></div></div>
+  </div>
+</div>
+<div id="overlay"></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/*LOGIC*/
+const N=100;
+const COLORS=[{n:'Vermelho',c:'#e53935'},{n:'Azul',c:'#1e88e5'},{n:'Verde',c:'#43a047'},{n:'Amarelo',c:'#fdd835'},{n:'Roxo',c:'#8e24aa'},{n:'Laranja',c:'#fb8c00'}];
+const TYPES={
+inicio:{i:'🏁',c:'#43a047',n:'Início',d:'Ponto de partida. Ao passar por aqui (dando a volta) você recebe 40 moedas de salário.'},
+sorte:{i:'🍀',c:'#66bb6a',n:'Sorte',d:'Compre uma carta de SORTE.'},
+azar:{i:'🌧️',c:'#78909c',n:'Azar',d:'Compre uma carta de AZAR.'},
+fortuna:{i:'💎',c:'#ffa000',n:'Fortuna',d:'Compre uma carta de FORTUNA: grandes recompensas!'},
+ganho:{i:'💰',c:'#afb42b',n:'Ganho',d:'Um golpe de sorte rende moedas.'},
+perda:{i:'💸',c:'#e53935',n:'Prejuízo',d:'Um imprevisto custa moedas.'},
+armadilha:{i:'🕳️',c:'#8d6e63',n:'Armadilha',d:'Perigo! Pode custar casas, moedas ou rodadas.'},
+casamento:{i:'💍',c:'#ec407a',n:'Casamento',d:'Solteiro: proponha casamento a outro jogador (ele pode recusar). Casado: evento de casal.'},
+cadeia:{i:'⛓️',c:'#455a64',n:'Cadeia',d:'Você é preso! Pague fiança, espere as rodadas ou tente fugir.'},
+fianca:{i:'🔓',c:'#00897b',n:'Fiança',d:'Pague 40 moedas para libertar um jogador preso.'},
+banco:{i:'🏦',c:'#3949ab',n:'Banco',d:'Depositar, retirar, juros de 10% sobre investimentos, empréstimo e pagar dívidas.'},
+cassino:{i:'🎰',c:'#d81b60',n:'Cassino',d:'Aposte moedas: acerte o número do dado e ganhe 5x a aposta.'},
+tesouro:{i:'🧰',c:'#f9a825',n:'Tesouro',d:'Abra um baú com recompensa aleatória.'},
+hospital:{i:'🏥',c:'#00acc1',n:'Hospital',d:'Despesas médicas ou repouso (perde rodada).'},
+viagem:{i:'✈️',c:'#29b6f6',n:'Viagem',d:'Avance várias casas.'},
+impostos:{i:'🧾',c:'#6d4c41',n:'Impostos',d:'Pague 10% do que você tem (mínimo 10).'},
+divorcio:{i:'💔',c:'#ad1457',n:'Divórcio',d:'Se casado: separação com custo e divisão de bens.'},
+neutro:{i:'🌿',c:'#9ccc65',n:'Descanso',d:'Nada acontece. Respire!'},
+fim:{i:'🏆',c:'#ff7043',n:'Chegada',d:'Última casa! No modo Percurso, quem chegar vence. Nos outros modos rende 100 moedas.'}
+};
+const SPECIAL={1:'inicio',8:'banco',12:'tesouro',15:'casamento',23:'cadeia',25:'viagem',30:'cassino',33:'tesouro',37:'hospital',44:'viagem',47:'cadeia',51:'impostos',55:'tesouro',58:'fianca',65:'divorcio',68:'hospital',72:'banco',77:'tesouro',79:'cassino',82:'viagem',86:'cadeia',90:'impostos',93:'casamento',100:'fim'};
+const CYC=['sorte','azar','fortuna','armadilha','ganho','perda','sorte','azar','neutro','armadilha','fortuna','sorte'];
+const TILES=[];for(let n=1;n<=N;n++)TILES[n]=SPECIAL[n]||CYC[n%CYC.length];
+const JAILPOS=23;
+const CATC={sorte:'#43a047',azar:'#546e7a',fortuna:'#ffb300',prisao:'#37474f',fuga:'#26a69a',casamento:'#ec407a',armadilha:'#6d4c41',especial:'#7e57c2',tesouro:'#f9a825',viagem:'#29b6f6',hospital:'#00acc1'};
+const CATN={sorte:'SORTE',azar:'AZAR',fortuna:'FORTUNA',prisao:'PRISÃO',fuga:'LIBERDADE',casamento:'CASAMENTO',armadilha:'ARMADILHA',especial:'ESPECIAL',tesouro:'TESOURO',viagem:'VIAGEM',hospital:'HOSPITAL'};
+const catColor=c=>CATC[c]||(TYPES[c]&&TYPES[c].c)||'#5c6bc0';
+const catName=c=>CATN[c]||(TYPES[c]&&TYPES[c].n.toUpperCase())||'';
+const RAW=`sorte|💰|Dinheiro na rua|Você encontrou dinheiro na rua! Ganhe 30 moedas.|30|0|
+sorte|🎟️|Sorteio|Você ganhou um sorteio! Receba 80 moedas.|80|0|
+sorte|🤝|Dívida paga|Um desconhecido pagou sua dívida! Ganhe 50 moedas.|50|0|
+sorte|🎫|Bilhete premiado|Você encontrou um bilhete premiado! Ganhe 100 moedas.|100|0|
+sorte|📈|Aumento|Seu chefe aumentou seu salário! Ganhe 40 moedas.|40|0|
+sorte|🚗|Carro novo|Você ganhou um carro! Receba 120 moedas.|120|0|
+sorte|🎁|Presente|Você recebeu um presente inesperado! Ganhe 25 moedas.|25|0|
+sorte|🏴‍☠️|Tesouro escondido|Você encontrou um tesouro escondido! Ganhe 150 moedas.|150|0|
+sorte|🎲|Aposta ganha|Você ganhou uma aposta! Receba 60 moedas.|60|0|
+sorte|🏢|Investimento|Sua empresa recebeu um investimento! Ganhe 100 moedas.|100|0|
+sorte|🍀|Trevo|Trevo de quatro folhas! Ganhe 35 moedas e avance 1 casa.|35|1|
+sorte|📱|Viralizou|Você viralizou na internet! Ganhe 45 moedas.|45|0|
+sorte|🏷️|Cupom premiado|Cupom premiado! Ganhe 20 moedas e avance 2 casas.|20|2|
+sorte|🏆|Concurso|Você venceu um concurso! Ganhe 55 moedas.|55|0|
+azar|🕵️|Golpe financeiro|Você sofreu um golpe financeiro! Perca 60 moedas.|-60|0|
+azar|🚨|Carro roubado|Seu carro foi roubado! Pague 50 moedas.|-50|0|
+azar|📋|Multa|Você recebeu uma multa! Pague 30 moedas.|-30|0|fine
+azar|🏚️|Reforma|Sua casa precisa de reformas! Pague 70 moedas.|-70|0|
+azar|🎰|Aposta perdida|Você perdeu uma aposta! Perca 40 moedas.|-40|0|
+azar|📉|Falência do negócio|Seu negócio faliu! Perca 100 moedas.|-100|0|
+azar|🔫|Assalto|Você foi assaltado! Perca 80 moedas.|-80|0|
+azar|🧾|Impostos atrasados|Você esqueceu de pagar seus impostos! Pague 50 moedas.|-50|0|
+azar|📱|Celular quebrado|Você quebrou seu celular! Pague 35 moedas.|-35|0|
+azar|📜|Dívida antiga|Uma dívida antiga apareceu! Pague 90 moedas.|-90|0|
+azar|💻|Notebook estragou|Seu notebook estragou! Pague 45 moedas.|-45|0|
+azar|🍽️|Conta do restaurante|Você pagou a conta de todos no restaurante! Pague 25 moedas.|-25|0|
+azar|🚿|Vazamento|Vazamento em casa! Pague 55 moedas.|-55|0|
+azar|📉|Ações em queda|Você comprou ações na baixa! Perca 65 moedas.|-65|0|
+fortuna|🎱|MEGA-SENA!|MEGA-SENA! Você ganhou 100 moedas e avança 2 casas.|100|2|
+fortuna|🏰|HERANÇA MILIONÁRIA!|Receba 200 moedas.|200|0|
+fortuna|📊|INVESTIMENTO DE SUCESSO!|Ganhe 150 moedas.|150|0|
+fortuna|🏭|EMPRESA DE SUCESSO!|Ganhe 100 moedas.|100|0|
+fortuna|🌍|PRÊMIO INTERNACIONAL!|Ganhe 250 moedas.|250|0|
+fortuna|🏠|VENDA DE IMÓVEL!|Receba 120 moedas.|120|0|
+fortuna|📝|CONTRATO MILIONÁRIO!|Ganhe 180 moedas.|180|0|
+fortuna|🕴️|INVESTIDOR SURPRESA!|Receba 90 moedas.|90|0|
+fortuna|💼|PROMOÇÃO NO TRABALHO!|Ganhe 70 moedas.|70|0|
+fortuna|⛏️|MINA DE OURO!|Você descobriu uma mina de ouro! Ganhe 300 moedas.|300|0|
+fortuna|📈|AÇÕES NA ALTA!|Ganhe 130 moedas.|130|0|
+fortuna|🎬|DIREITOS AUTORAIS!|Ganhe 110 moedas.|110|0|
+fortuna|⚽|CRAQUE!|Você virou craque! Ganhe 160 moedas e avance 3 casas.|160|3|
+fortuna|🏦|JUROS ALTOS!|Ganhe 85 moedas.|85|0|
+prisao|⛓️|Desvio de dinheiro|Você foi preso por desviar dinheiro! Fiança de 80 moedas ou 2 rodadas preso.|0|0|jail:80:2
+prisao|🕴️|Fraude|Você foi acusado de fraude! Vá diretamente para a prisão.|0|0|jail:80:2
+prisao|🏦|Assalto a banco|Você foi pego roubando um banco! Fique preso por 2 rodadas.|0|0|jail:80:2
+prisao|📃|Mandado de prisão|Você recebeu um mandado de prisão! Pague 100 moedas ou espere 3 rodadas.|0|0|jail:100:3
+prisao|🧾|Sonegação|Você foi preso por sonegação de impostos! Fiança de 60 moedas ou 2 rodadas.|0|0|jail:60:2
+prisao|🏛️|Corrupção|Você foi acusado de corrupção! Vá direto à prisão.|0|0|jail:80:2
+fuga|⚖️|Bom advogado|Você conseguiu um bom advogado! Pague apenas 30 moedas para sair.|-30|0|free
+fuga|✅|Inocente|Você foi considerado inocente! Saia imediatamente da prisão.|0|0|free
+fuga|🤝|Amigo pagou|Um amigo pagou sua fiança! Você está livre.|0|0|free
+fuga|🏃|Fuga|Você conseguiu escapar! Avance 5 casas.|0|5|free
+casamento|💘|Grande amor|Você encontrou seu grande amor! Escolha um jogador para propor casamento.|0|0|propose
+casamento|💒|Cerimônia|Seu casamento foi realizado! Pague 30 moedas.|-30|0|
+casamento|🎁|Presentes de casamento|Você ganhou presentes de casamento! Receba 70 moedas.|70|0|
+casamento|🎰|Parceiro na loteria|Seu parceiro ganhou na loteria! Ambos recebem 40 moedas.|40|0|both
+casamento|😢|Crise no casamento|Seu casamento está em crise! Pague 50 moedas.|-50|0|
+casamento|🌴|Lua de mel|Você precisa pagar a lua de mel! Pague 60 moedas.|-60|0|
+casamento|💔|Fim do casamento|Seu casamento chegou ao fim! Divida os bens conforme as regras de divórcio.|0|0|divorce
+casamento|👴|Herança do sogro|Você recebeu uma herança do seu sogro! Ganhe 100 moedas.|100|0|
+casamento|🥂|Promoção do parceiro|Seu parceiro recebeu uma promoção! Ambos ganham 20 moedas.|20|0|both
+casamento|🏡|Casa nova|Casa nova do casal! Ambos pagam 35 moedas.|-35|0|both
+armadilha|🕳️|Buraco|Você caiu em um buraco! Volte 5 casas.|0|-5|
+armadilha|🎭|Enganado|Você foi enganado! Perca 50 moedas.|-50|0|
+armadilha|🌉|Ponte caiu|Uma ponte caiu! Fique uma rodada sem jogar.|0|0|skip:1
+armadilha|🧭|Caminho errado|Você entrou no caminho errado! Volte 8 casas.|0|-8|
+armadilha|📄|Documentos perdidos|Você perdeu seus documentos! Pague 20 moedas.|-20|0|
+armadilha|🥷|Sequestro|Você foi sequestrado por bandidos! Pague 70 moedas para ser libertado.|-70|0|
+armadilha|⛈️|Tempestade|Uma tempestade bloqueou a estrada! Perca uma rodada.|0|0|skip:1
+armadilha|💳|Armadilha financeira|Você caiu em uma armadilha financeira! Perca 100 moedas.|-100|0|
+armadilha|🧊|Rio gelado|Você caiu em um rio gelado! Pague 30 moedas.|-30|0|
+armadilha|🌫️|Neblina|Neblina densa! Volte 2 casas.|0|-2|
+armadilha|🌲|Floresta perigosa|Você entrou em uma floresta perigosa! Volte 3 casas.|0|-3|
+armadilha|🧌|Comerciante trapaceiro|Você foi enganado por um comerciante! Pague 40 moedas.|-40|0|
+armadilha|🗺️|Perdido|Você perdeu o caminho! Retorne à última casa especial.|0|0|lastspecial
+armadilha|🏴‍☠️|Bandidos|Capturado por bandidos! Pague 60 moedas ou fique 2 rodadas sem jogar.|0|0|bandits
+especial|🛡️|SEGUNDA CHANCE|Ignore o próximo acontecimento negativo.|0|0|shield
+especial|⛑️|PROTEÇÃO|Você não perde moedas na próxima carta de azar.|0|0|protect
+especial|🌀|TELETRANSPORTE|Avance 10 casas.|0|10|
+especial|🔄|REVIRAVOLTA|Troque de posição com outro jogador (sorteado).|0|0|swap
+especial|🦹|ROUBO|Roube 30 moedas do jogador mais rico.|0|0|steal:30
+especial|🕊️|ANISTIA|Saia da prisão gratuitamente (fica guardada até precisar).|0|0|anistia
+especial|✨|DOBRO DA FORTUNA|Duplica a próxima recompensa financeira.|0|0|double
+especial|🎲|DIA DE SORTE|Jogue os dados novamente.|0|0|again
+especial|🚫|ANTI-MULTA|Ignore a próxima multa.|0|0|fineshield
+especial|🧿|SEGURO DE VIDA|Receba 50 moedas se cair em uma casa de azar.|0|0|insurance
+especial|🍯|VAQUINHA|Cada outro jogador paga 15 moedas a você.|0|0|collect:15
+especial|🎉|BANQUETE|Todos os jogadores ganham 10 moedas.|0|0|all:10
+tesouro|🧰|Baú de ouro|Baú de ouro! Ganhe 90 moedas.|90|0|
+tesouro|🪙|Moedas antigas|Moedas antigas! Ganhe 60 moedas.|60|0|
+tesouro|💍|Joias|Um baú de joias! Ganhe 110 moedas.|110|0|
+tesouro|🗺️|Mapa do tesouro|Mapa do tesouro! Ganhe 40 moedas e avance 3 casas.|40|3|
+tesouro|📦|Baú quase vazio|O baú está quase vazio... Ganhe 5 moedas.|5|0|
+tesouro|💎|Diamante raro|Diamante raro! Ganhe 200 moedas.|200|0|
+tesouro|🏺|Pote de moedas|Pote de moedas! Ganhe 70 moedas.|70|0|
+tesouro|🗿|Relíquia antiga|Relíquia antiga! Ganhe 130 moedas.|130|0|
+viagem|🚆|Trem|Passagem de trem! Avance 6 casas.|0|6|
+viagem|✈️|Voo executivo|Voo executivo! Avance 12 casas.|0|12|
+viagem|🚢|Navio pirata|Navio pirata! Avance 9 casas e perca 20 moedas.|-20|9|
+viagem|🚁|Helicóptero|Carona de helicóptero! Avance 15 casas.|0|15|
+viagem|🛳️|Cruzeiro|Cruzeiro! Pague 30 moedas e avance 10 casas.|-30|10|
+viagem|🛤️|Atalho secreto|Atalho secreto! Avance 7 casas.|0|7|
+hospital|🩺|Consulta|Consulta de rotina: pague 25 moedas.|-25|0|
+hospital|🩻|Cirurgia|Cirurgia: pague 70 moedas.|-70|0|
+hospital|🛏️|Repouso|Repouso médico: fique 1 rodada sem jogar.|0|0|skip:1
+hospital|💊|Plano de saúde|O plano de saúde cobriu tudo! Sem custos.|0|0|`;
+const CARDS=RAW.trim().split('\n').map((l,i)=>{const f=l.split('|');return{id:i,cat:f[0],icon:f[1],name:f[2],desc:f[3],m:+f[4],mv:+f[5],fx:f[6]||''};});
+const DECKCATS=['sorte','azar','fortuna','prisao','fuga','casamento','armadilha','especial','tesouro','viagem','hospital'];
+const GANHO=[[80,'Você recebeu uma herança inesperada! Ganhe 80 moedas.','🏰'],[50,'Seu investimento deu certo! Receba 50 moedas.','📈'],[30,'Você encontrou uma carteira cheia de dinheiro! Receba 30 moedas.','👛'],[25,'Você recebeu um bônus no trabalho! Ganhe 25 moedas.','💼'],[150,'Você ganhou um prêmio de televisão! Receba 150 moedas.','📺']];
+const PERDA=[[-30,'Seu carro quebrou! Pague 30 moedas.','🚗',''],[-50,'Você foi vítima de um golpe! Perca 50 moedas.','🕵️',''],[-100,'Seu negócio faliu! Perca 100 moedas.','📉',''],[-25,'Você perdeu sua carteira! Perca 25 moedas.','👛',''],[-20,'Você recebeu uma multa! Pague 20 moedas.','📋','fine'],[-80,'Seu investimento despencou! Perca 80 moedas.','💥','']];
+const rnd=n=>Math.floor(Math.random()*n),r6=()=>1+rnd(6),pick=a=>a[rnd(a.length)],uid=()=>Math.random().toString(36).slice(2,9);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+function newDecks(){const d={};DECKCATS.forEach(c=>d[c]=shuffle(CARDS.filter(x=>x.cat===c).map(x=>x.id)));return d;}
+function draw(S,cat){if(!S.decks[cat].length)S.decks[cat]=shuffle(CARDS.filter(x=>x.cat===cat).map(x=>x.id));return CARDS[S.decks[cat].pop()];}
+const cur=S=>S.players[S.turn];
+const pById=(S,id)=>S.players.find(p=>p.id===id);
+const worth=p=>p.cash+p.inv-p.debt;
+const alive=S=>S.players.filter(p=>!p.out);
+function mkPlayer(id,name,col){return{id,name,col,pos:1,cash:0,inv:0,debt:0,earned:0,lost:0,jail:0,bail:80,skip:0,spouse:null,out:false,shield:false,protect:false,double:false,fineShield:false,insurance:false,anistia:false};}
+function logAdd(S,pid,t){S.log.push({p:pid,t});if(S.log.length>80)S.log.shift();}
+function newEv(S,p,o){o=o||{};S.ev={id:uid(),pid:p.id,icon:o.icon||'🎲',name:o.name||'Jogada',cat:o.cat||'neutro',desc:o.desc||'',lines:[],anim:''};}
+function retitle(S,o){Object.assign(S.ev,{icon:o.icon,name:o.name,cat:o.cat,desc:o.desc});}
+function note(S,p,t){S.ev.lines.push(t);logAdd(S,p.id,t);}
+function initGame(S){S.players.forEach(p=>{Object.assign(p,mkPlayer(p.id,p.name,p.col));p.cash=S.cfg.coins;});S.decks=newDecks();S.turn=0;S.round=1;S.phase='roll';S.modal=null;S.ev=null;S.dice=null;S.again=false;S.winner=null;S.log=[];logAdd(S,null,'🎲 A partida começou! Boa sorte!');}
+function gain(S,p,x){if(p.double){x*=2;p.double=false;}p.cash+=x;p.earned+=x;if(p.debt>0){const r=Math.min(p.debt,p.cash);p.cash-=r;p.debt-=r;}return x;}
+function lose(S,p,x){p.lost+=x;let rest=x;const c=Math.min(p.cash,rest);p.cash-=c;rest-=c;const i=Math.min(p.inv,rest);p.inv-=i;rest-=i;if(rest>0)p.debt+=rest;return rest;}
+function moveBy(S,p,steps){
+ if(steps>=0){let np=p.pos+steps;
+  if(S.cfg.mode==='percurso')np=Math.min(np,N);
+  else if(np>N){np=((np-1)%N)+1;if(S.cfg.mode!=='eliminacao'){p.cash+=40;p.earned+=40;note(S,p,'🏁 Passou pelo início: +40 moedas de salário.');}}
+  p.pos=np;}
+ else p.pos=Math.max(1,p.pos+steps);}
+function moveLand(S,p,steps,depth){
+ moveBy(S,p,steps);
+ note(S,p,`${steps>0?'➡️ Avançou':'⬅️ Voltou'} ${Math.abs(steps)} casa(s) → casa ${p.pos} (${TYPES[TILES[p.pos]].n}).`);
+ if(S.cfg.mode==='percurso'&&p.pos>=N)return;
+ if(depth<2)land(S,p,depth+1);}
+function goJail(S,p,bail,rounds){p.jail=rounds;p.bail=bail;if(TILES[p.pos]!=='cadeia')p.pos=JAILPOS;S.ev.anim='jail';note(S,p,`⛓️ Preso! Fiança ${bail} ou ${rounds} rodadas.`);}
+function startMarry(S,p){
+ const c=alive(S).filter(q=>q.id!==p.id&&!q.spouse);
+ if(!c.length){note(S,p,'💘 Ninguém disponível para casar agora.');return;}
+ S.modal={kind:'marry',pid:p.id};}
+function doDivorce(S,p){
+ const q=pById(S,p.spouse);
+ if(!q){note(S,p,'Você é solteiro: nada a dividir.');return;}
+ const share=Math.floor(Math.max(0,p.cash)*0.3);
+ lose(S,p,40);const g=Math.min(share,p.cash);p.cash-=g;q.cash+=g;q.earned+=g;p.lost+=g;
+ p.spouse=null;q.spouse=null;
+ note(S,p,`💔 Divórcio! ${p.name} paga 40 de custas e entrega ${g} moedas a ${q.name}.`);}
+function drawApply(S,p,cat,depth){applyCard(S,p,draw(S,cat),depth);}
+function applyCard(S,p,c,depth){
+ retitle(S,{icon:c.icon,name:c.name,cat:c.cat,desc:c.desc});
+ const [fk,a1,a2]=c.fx.split(':');
+ let su=false;
+ const blk=()=>{if(p.shield){p.shield=false;su=true;note(S,p,'🛡️ Segunda Chance anulou o efeito negativo!');return true;}return su;};
+ const sp=S.players.find(q=>q.id===p.spouse&&!q.out);
+ if(c.m>0){const g=gain(S,p,c.m);note(S,p,`💰 +${g} moedas.${g>c.m?' (dobro!)':''}`);
+  if(fk==='both'&&sp){sp.cash+=c.m;sp.earned+=c.m;note(S,p,`💞 ${sp.name} também recebe ${c.m}.`);}}
+ else if(c.m<0){
+  if(blk()){}
+  else if(fk==='fine'&&p.fineShield){p.fineShield=false;note(S,p,'🚫 Anti-multa: multa ignorada!');}
+  else if(c.cat==='azar'&&p.protect){p.protect=false;note(S,p,'⛑️ Proteção: você não perdeu moedas!');}
+  else{const d=lose(S,p,-c.m);note(S,p,`💸 -${-c.m} moedas.${d?` (dívida +${d})`:''}`);
+   if(fk==='both'&&sp){lose(S,sp,-c.m);note(S,p,`💞 ${sp.name} também paga ${-c.m}.`);}}}
+ switch(fk){
+  case 'skip':if(!blk()){p.skip+=+a1;note(S,p,`⏸️ Perde ${a1} rodada(s).`);}break;
+  case 'bandits':if(!blk()){if(p.cash+p.inv>=60){lose(S,p,60);note(S,p,'💸 Pagou 60 moedas aos bandidos.');}else{p.skip+=2;note(S,p,'⏸️ Sem dinheiro: 2 rodadas sem jogar.');}}break;
+  case 'jail':if(!blk())goJail(S,p,+a1,+a2);break;
+  case 'free':p.jail=0;note(S,p,'🔓 Você está livre!');break;
+  case 'lastspecial':if(!blk()){let t=1;for(let n=p.pos-1;n>=1;n--)if(SPECIAL[n]){t=n;break;}p.pos=t;note(S,p,`↩️ Voltou à casa especial ${t} (${TYPES[TILES[t]].n}).`);}break;
+  case 'shield':p.shield=true;note(S,p,'🛡️ Escudo guardado para o próximo evento negativo.');break;
+  case 'protect':p.protect=true;note(S,p,'⛑️ Proteção ativa para a próxima carta de azar.');break;
+  case 'double':p.double=true;note(S,p,'✨ Próxima recompensa será em dobro.');break;
+  case 'fineshield':p.fineShield=true;note(S,p,'🚫 Próxima multa será ignorada.');break;
+  case 'insurance':p.insurance=true;note(S,p,'🧿 Seguro ativo: +50 ao cair em casa de azar.');break;
+  case 'anistia':p.anistia=true;note(S,p,'🕊️ Anistia guardada para quando você for preso.');break;
+  case 'again':S.again=true;note(S,p,'🎲 Você joga novamente!');break;
+  case 'swap':{const o=alive(S).filter(q=>q.id!==p.id);if(!o.length)break;const q=pick(o);const t=p.pos;p.pos=q.pos;q.pos=t;note(S,p,`🔄 Trocou de lugar com ${q.name}.`);break;}
+  case 'steal':{const o=alive(S).filter(q=>q.id!==p.id).sort((a,b)=>b.cash-a.cash);if(!o.length)break;const q=o[0];const t=Math.min(+a1,q.cash);q.cash-=t;q.lost+=t;p.cash+=t;p.earned+=t;note(S,p,`🦹 Roubou ${t} moedas de ${q.name}.`);break;}
+  case 'collect':{let tot=0;alive(S).filter(q=>q.id!==p.id).forEach(q=>{lose(S,q,+a1);tot+=+a1;});p.cash+=tot;p.earned+=tot;note(S,p,`🍯 Recebeu ${tot} moedas dos outros jogadores.`);break;}
+  case 'all':alive(S).forEach(q=>{q.cash+=+a1;q.earned+=+a1;});note(S,p,`🎉 Todos ganham ${a1} moedas.`);break;
+  case 'propose':if(p.spouse){const g=gain(S,p,20);note(S,p,`💞 Renovação de votos! +${g} moedas.`);}else startMarry(S,p);break;
+  case 'divorce':doDivorce(S,p);break;
+ }
+ if(c.mv>0)moveLand(S,p,c.mv,depth);
+ else if(c.mv<0&&!blk())moveLand(S,p,c.mv,depth);}
+function land(S,p,depth){
+ const t=TILES[p.pos],T=TYPES[t];
+ retitle(S,{icon:T.i,name:`Casa ${p.pos} · ${T.n}`,cat:t,desc:T.d});
+ if(['azar','perda','armadilha'].includes(t)&&p.insurance){p.insurance=false;p.cash+=50;p.earned+=50;note(S,p,'🧿 Seguro de vida: +50 moedas!');}
+ switch(t){
+  case 'inicio':note(S,p,'🏁 Você está no ponto de partida.');break;
+  case 'sorte':drawApply(S,p,Math.random()<.2?'especial':'sorte',depth);break;
+  case 'azar':case 'fortuna':case 'armadilha':case 'tesouro':case 'hospital':case 'viagem':drawApply(S,p,t,depth);break;
+  case 'ganho':{const e=pick(GANHO);applyCard(S,p,{cat:'fortuna',icon:e[2],name:'Golpe de sorte',desc:e[1],m:e[0],mv:0,fx:''},depth);break;}
+  case 'perda':{const e=pick(PERDA);applyCard(S,p,{cat:'azar',icon:e[2],name:'Imprevisto',desc:e[1],m:e[0],mv:0,fx:e[3]},depth);break;}
+  case 'neutro':note(S,p,'🌿 Nada acontece. Você descansa.');break;
+  case 'impostos':{const tax=Math.max(10,Math.round(Math.max(0,p.cash+p.inv)*.1));applyCard(S,p,{cat:'impostos',icon:'🧾',name:'Impostos',desc:`Hora de pagar impostos: ${tax} moedas.`,m:-tax,mv:0,fx:''},depth);break;}
+  case 'cadeia':applyCard(S,p,draw(S,'prisao'),depth);break;
+  case 'fianca':{const j=alive(S).filter(q=>q.id!==p.id&&q.jail>0);if(j.length&&p.cash>=40)S.modal={kind:'bail',pid:p.id};else note(S,p,j.length?'Você não tem 40 moedas para pagar fiança.':'Ninguém preso para ajudar.');break;}
+  case 'banco':{if(p.inv>0){const i=Math.round(p.inv*.1);p.inv+=i;p.earned+=i;note(S,p,`🏦 Juros: +${i} moedas nos investimentos.`);}else note(S,p,'🏦 Bem-vindo ao banco.');S.modal={kind:'bank',pid:p.id};break;}
+  case 'cassino':note(S,p,'🎰 Faça sua aposta!');S.modal={kind:'casino',pid:p.id};break;
+  case 'casamento':if(p.spouse)drawApply(S,p,'casamento',depth);else startMarry(S,p);break;
+  case 'divorcio':doDivorce(S,p);break;
+  case 'fim':if(S.cfg.mode!=='percurso'){const g=gain(S,p,100);note(S,p,`🏆 Chegou ao fim do percurso: +${g} moedas!`);}break;
+ }}
+function fin(S){
+ const p=cur(S);
+ if(S.cfg.mode==='percurso'&&p.pos>=N){S.winner=p.id;S.phase='over';S.modal=null;logAdd(S,p.id,'🏆 chegou à última casa!');return;}
+ S.phase=S.modal?'choose':'ack';}
+function checkBank(S){alive(S).forEach(q=>{if((q.debt>=150&&q.cash+q.inv<q.debt)||(S.cfg.mode==='eliminacao'&&q.debt>0&&q.cash+q.inv<=0)){q.out=true;if(q.spouse){const s=pById(S,q.spouse);if(s)s.spouse=null;q.spouse=null;}logAdd(S,q.id,'💀 faliu e está fora do jogo!');}});}
+function checkEnd(S){
+ const al=alive(S);
+ if(al.length<=1){S.winner=(al[0]||S.players[0]).id;S.phase='over';return true;}
+ const m=S.cfg.mode;
+ if(m==='fortuna'){const r=al.filter(q=>worth(q)>=S.cfg.target).sort((a,b)=>worth(b)-worth(a));if(r.length){S.winner=r[0].id;S.phase='over';return true;}}
+ if(m==='tempo'&&S.round>S.cfg.rounds){S.winner=al.slice().sort((a,b)=>worth(b)-worth(a))[0].id;S.phase='over';return true;}
+ return false;}
+function endTurn(S){
+ checkBank(S);S.modal=null;S.ev=null;
+ let i=S.turn;const n=S.players.length;
+ for(let g=0;g<60;g++){
+  const prev=i;i=(i+1)%n;if(i===0){S.round++;if(S.cfg.mode==='eliminacao')alive(S).forEach(q=>lose(S,q,5+S.round*3));checkBank(S);if(checkEnd(S))return;}
+  const q=S.players[i];if(q.out)continue;
+  if(q.skip>0){q.skip--;logAdd(S,q.id,'⏸️ perde a vez.');continue;}
+  break;}
+ S.turn=i;S.phase='roll';
+ checkEnd(S);}
+const ROLLACT=['roll','jailPay','jailWait','jailEscape','jailAnistia'];
+function allowed(S,me,n){
+ if(S.phase==='over')return n==='newgame'&&S.host===me;
+ const p=cur(S);
+ if(ROLLACT.includes(n))return S.phase==='roll'&&p.id===me&&(n==='roll'?p.jail===0:p.jail>0);
+ if(n==='ack')return S.phase==='ack'&&p.id===me;
+ if(S.phase!=='choose'||!S.modal||S.modal.pid!==me)return false;
+ const ok={bank:['bank'],casino:['casino'],marry:['marryPick','marrySkip'],proposal:['proposal'],bail:['bailPick','bailSkip']}[S.modal.kind]||[];
+ return ok.includes(n);}
+const ACTIONS={
+ roll(S){const p=cur(S);const d=[r6(),r6(),r6()];const sum=d[0]+d[1]+d[2];S.dice={id:uid(),v:d};
+  newEv(S,p);note(S,p,`🎲 ${d.join(' + ')} = ${sum}`);
+  moveBy(S,p,sum);note(S,p,`➡️ Avançou ${sum} casas até a casa ${p.pos}.`);
+  if(S.cfg.mode==='percurso'&&p.pos>=N){fin(S);return;}
+  land(S,p,0);fin(S);},
+ jailPay(S){const p=cur(S);if(p.cash<p.bail)return false;lose(S,p,p.bail);p.jail=0;logAdd(S,p.id,`💰 pagou a fiança (${p.bail}) e saiu da cadeia.`);},
+ jailAnistia(S){const p=cur(S);if(!p.anistia)return false;p.anistia=false;p.jail=0;logAdd(S,p.id,'🕊️ usou a Anistia e saiu da cadeia.');},
+ jailWait(S){const p=cur(S);newEv(S,p,{icon:'⛓️',name:'Na cadeia',cat:'cadeia',desc:'Você cumpre sua pena.'});p.jail--;note(S,p,p.jail>0?`⏳ Faltam ${p.jail} rodada(s) de pena.`:'⏳ Pena cumprida! Você joga na próxima rodada.');S.phase='ack';},
+ jailEscape(S){const p=cur(S);newEv(S,p,{icon:'🏃',name:'Tentativa de fuga',cat:'fuga',desc:'Sorte decide: 4 ou mais no dado e você escapa!'});
+  const d=r6();note(S,p,`🎲 Dado da fuga: ${d}`);
+  if(d>=4){applyCard(S,p,draw(S,'fuga'),0);fin(S);}
+  else{p.jail=Math.min(p.jail+1,3);note(S,p,'🚨 A fuga falhou! +1 rodada de pena.');S.phase='ack';}},
+ ack(S){S.ev=null;if(S.again){S.again=false;S.phase='roll';return;}endTurn(S);},
+ bank(S,a){const p=cur(S);
+  if(a.op==='dep'){const x=a.amt?Math.min(a.amt,p.cash):p.cash;p.cash-=x;p.inv+=x;}
+  else if(a.op==='wd'){const x=a.amt?Math.min(a.amt,p.inv):p.inv;p.inv-=x;p.cash+=x;}
+  else if(a.op==='repay'){const r=Math.min(p.debt,p.cash);p.cash-=r;p.debt-=r;}
+  else if(a.op==='loan'){if(p.debt>=200)return false;p.cash+=100;p.debt+=100;}
+  else if(a.op==='done'){S.modal=null;S.phase='ack';}},
+ casino(S,a){const p=cur(S);S.modal=null;
+  if(a.bet>0&&p.cash>=a.bet){const d=r6();note(S,p,`🎲 Você apostou ${a.bet} no número ${a.num}. Dado: ${d}.`);
+   if(d===a.num){const g=gain(S,p,a.bet*5);note(S,p,`🎉 Acertou! +${g} moedas!`);}else{lose(S,p,a.bet);note(S,p,`😢 Errou! -${a.bet} moedas.`);}}
+  else note(S,p,'🎰 Você saiu sem apostar.');
+  S.phase='ack';},
+ marryPick(S,a){const p=cur(S);const q=pById(S,a.target);if(!q||q.out||q.spouse)return false;S.modal={kind:'proposal',pid:q.id,from:p.id};note(S,p,`💘 ${p.name} pediu ${q.name} em casamento!`);},
+ marrySkip(S){const p=cur(S);S.modal=null;note(S,p,'Você decidiu não casar agora.');S.phase='ack';},
+ proposal(S,a){const p=cur(S);const q=pById(S,S.modal.pid);S.modal=null;
+  if(a.yes&&!p.spouse&&!q.spouse){p.spouse=q.id;q.spouse=p.id;lose(S,p,15);lose(S,q,15);S.ev.anim='marry';retitle(S,{icon:'💒',name:'Casamento!',cat:'casamento',desc:`${p.name} e ${q.name} se casaram!`});note(S,p,`💍 ${q.name} aceitou! Cerimônia: cada um paga 15 moedas.`);}
+  else note(S,p,`💔 ${q.name} recusou o pedido.`);
+  S.phase='ack';},
+ bailPick(S,a){const p=cur(S);const q=pById(S,a.target);if(!q||q.jail<=0||p.cash<40)return false;lose(S,p,40);q.jail=0;S.modal=null;note(S,p,`🔓 ${p.name} pagou 40 moedas e libertou ${q.name}!`);S.phase='ack';},
+ bailSkip(S){S.modal=null;S.phase='ack';note(S,cur(S),'Você preferiu não ajudar.');},
+ newgame(S){S.phase='lobby';S.modal=null;S.ev=null;S.winner=null;S.dice=null;S.players.forEach(p=>Object.assign(p,mkPlayer(p.id,p.name,p.col)));}
+};
+/*ENDLOGIC*/
+
+/* ===== UI / REDE ===== */
+const SB_URL='https://ylvoimwrdxldjrjzknlo.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlsdm9pbXdyZHhsZGpyanprbmxvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MzM1MDksImV4cCI6MjExMzIwOTUwOX0.DS4fH5g6wAM_hiMKJ3g-uYW0AcfGzBZt9DzNwHOgUTs';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=null,sb=null,chan=null,poll=null;
+const ui={me:localStorage.getItem('vds_pid')||(()=>{const i=uid()+uid();localStorage.setItem('vds_pid',i);return i;})(),room:null,ver:-1,loaded:false,sound:localStorage.getItem('vds_sound')!=='0',busy:false,rolling:false,stage:2,bet:10,num:1,prevWorth:{},prevPos:{}};
+let AC;
+function beep(f,d,t,v,delay){if(!ui.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t||'sine';o.frequency.value=f;g.gain.value=v||.07;o.connect(g);g.connect(AC.destination);const s=AC.currentTime+(delay||0);o.start(s);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.stop(s+d+.02);}catch(e){}}
+const SND={dice:()=>[300,380,300,420,350].forEach((f,i)=>beep(f,.07,'square',.04,i*.08)),coin:()=>{beep(880,.1,'triangle');beep(1320,.15,'triangle',.08,.09);},bad:()=>beep(180,.3,'sawtooth',.05),jail:()=>beep(110,.5,'square',.06),marry:()=>[523,659,784].forEach((f,i)=>beep(f,.2,'sine',.07,i*.12)),win:()=>[523,659,784,1046].forEach((f,i)=>beep(f,.25,'triangle',.08,i*.15)),card:()=>beep(620,.1)};
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2600);}
+function showScreen(n){['home','lobby','game'].forEach(s=>$('#'+s).classList.toggle('on',s===n));}
+const hashCode=()=>(location.hash||'').slice(1).toUpperCase().slice(0,4);
+
+/* --- Rede --- */
+function initSb(){if(sb)return true;if(!window.supabase){toast('Sem conexão com o servidor. Recarregue a página.');return false;}sb=supabase.createClient(SB_URL,SB_KEY);return true;}
+async function fetchRoom(code){const{data}=await sb.from('rooms').select('*').eq('code',code).maybeSingle();return data;}
+async function mutate(fn){
+ for(let k=0;k<6;k++){
+  const r=await fetchRoom(ui.room);if(!r)return false;
+  const ns=r.state;if(fn(ns)===false)return false;
+  const{data}=await sb.from('rooms').update({state:ns,version:r.version+1,updated_at:new Date().toISOString()}).eq('code',ui.room).eq('version',r.version).select('version');
+  if(data&&data.length){setState(ns,r.version+1,true);return true;}
+ }
+ toast('Falha ao sincronizar, tente de novo.');return false;}
+async function act(name,payload){
+ if(ui.busy)return;ui.busy=true;
+ try{await mutate(ns=>{if(!allowed(ns,ui.me,name))return false;if(ACTIONS[name](ns,payload||{})===false)return false;});}
+ finally{ui.busy=false;}}
+function connect(code){
+ ui.room=code;ui.loaded=false;ui.ver=-1;localStorage.setItem('vds_room',code);
+ if(chan){sb.removeChannel(chan);chan=null;}clearInterval(poll);
+ fetchRoom(code).then(r=>{if(r)setState(r.state,r.version,false);});
+ chan=sb.channel('room-'+code).on('postgres_changes',{event:'UPDATE',schema:'public',table:'rooms',filter:'code=eq.'+code},p=>{const r=p.new;if(r&&r.version>ui.ver)setState(r.state,r.version,false);}).subscribe();
+ poll=setInterval(async()=>{const r=await fetchRoom(code);if(r&&r.version>ui.ver)setState(r.state,r.version,false);},4000);}
+function setState(ns,ver,local){
+ if(ver<ui.ver)return;ui.ver=ver;S=ns;
+ if(!ui.loaded){ui.loaded=true;ui.diceSeen=S.dice&&S.dice.id;ui.evSeen=S.ev&&S.ev.id;ui.stage=2;ui.prevWorth={};ui.prevPos={};ui.overSeen=S.phase==='over';}
+ else if(local)ui.diceSeen=S.dice&&S.dice.id;
+ onState();}
+
+/* --- Lobby / Home --- */
+function renderHome(){
+ const saved=localStorage.getItem('vds_room');
+ $('#home').innerHTML=`<div class="logo">🎲 VIDA DE SORTE</div><p class="sub">Tabuleiro multiplayer online · 2 a 6 jogadores</p>
+ <div class="card"><label>Seu nome</label><input id="nm" maxlength="14" placeholder="Digite seu nome" value="${esc(localStorage.getItem('vds_name')||'')}">
+ <button class="gold big" onclick="createRoom()">➕ Criar sala</button>
+ <div class="row"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${esc(hashCode())}" style="text-transform:uppercase;text-align:center;letter-spacing:4px"><button onclick="joinRoom()">Entrar</button></div>
+ ${saved?`<button class="green big" onclick="continueGame()">▶️ Continuar partida (${esc(saved)})</button>`:''}
+ <div class="row"><button class="gray" onclick="showRules()">📖 Regras</button><button class="gray" onclick="showSettings()">⚙️ Config.</button></div></div>`;}
+function myName(){const v=(($('#nm')||{}).value||'').trim();if(v)localStorage.setItem('vds_name',v);return v||localStorage.getItem('vds_name')||'';}
+async function createRoom(){
+ const name=myName();if(!name)return toast('Digite seu nome');if(!initSb())return;
+ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+ for(let k=0;k<5;k++){
+  const code=Array.from({length:4},()=>A[rnd(A.length)]).join('');
+  const st={phase:'lobby',host:ui.me,players:[mkPlayer(ui.me,name,0)],cfg:{coins:200,mode:'fortuna',target:1000,rounds:20},log:[],round:1,turn:0};
+  const{error}=await sb.from('rooms').insert({code,state:st,version:0});
+  if(!error){connect(code);return;}
+ }
+ toast('Não foi possível criar a sala.');}
+async function joinRoom(codeArg){
+ if(!initSb())return;
+ const code=(codeArg||($('#cd')||{}).value||'').trim().toUpperCase();if(code.length!==4)return toast('Código inválido');
+ const r=await fetchRoom(code);if(!r)return toast('Sala não encontrada');
+ const st=r.state;
+ if(!st.players.some(p=>p.id===ui.me)){
+  const name=myName();if(!name)return toast('Digite seu nome');
+  if(st.phase!=='lobby')return toast('Essa partida já começou');
+  if(st.players.length>=6)return toast('Sala cheia');
+  ui.room=code;
+  const ok=await mutate(ns=>{if(ns.phase!=='lobby'||ns.players.length>=6)return false;if(ns.players.some(p=>p.id===ui.me))return;
+   let nm=name;if(ns.players.some(p=>p.name===nm))nm=name+ns.players.length;
+   const col=COLORS.findIndex((c,i)=>!ns.players.some(p=>p.col===i));ns.players.push(mkPlayer(ui.me,nm,col));});
+  if(!ok){ui.room=null;return toast('Não foi possível entrar');}}
+ connect(code);}
+function continueGame(){if(!initSb())return;const c=localStorage.getItem('vds_room');if(!c)return;fetchRoom(c).then(r=>{if(!r||!r.state.players.some(p=>p.id===ui.me)){localStorage.removeItem('vds_room');renderHome();return toast('Partida não encontrada');}connect(c);});}
+function leave(){if(!confirm('Sair da sala? Você poderá voltar com o código.'))return;if(chan){sb.removeChannel(chan);chan=null;}clearInterval(poll);localStorage.removeItem('vds_room');ui.room=null;S=null;$('#overlay').className='';renderHome();showScreen('home');history.replaceState(null,'',location.pathname);}
+function copyLink(){const u=location.origin+location.pathname+'#'+ui.room;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Link copiado!')).catch(()=>prompt('Copie o link:',u));}
+function pickColor(i){mutate(ns=>{const p=pById(ns,ui.me);if(!p||ns.phase!=='lobby'||ns.players.some(q=>q.col===i))return false;p.col=i;});}
+function setCfg(){mutate(ns=>{if(ns.host!==ui.me||ns.phase!=='lobby')return false;const g=id=>$('#'+id);
+ ns.cfg.coins=Math.max(50,Math.min(5000,+g('cf_coins').value||200));ns.cfg.mode=g('cf_mode').value;
+ if(g('cf_target'))ns.cfg.target=Math.max(300,+g('cf_target').value||1000);
+ if(g('cf_rounds'))ns.cfg.rounds=Math.max(3,Math.min(100,+g('cf_rounds').value||20));});}
+function startGame(){mutate(ns=>{if(ns.host!==ui.me||ns.players.length<2||ns.phase!=='lobby')return false;initGame(ns);});}
+const MODES={fortuna:'Fortuna: vence quem alcançar a meta de patrimônio',percurso:'Percurso: vence quem chegar primeiro à casa 100',tempo:'Tempo: após N rodadas vence o maior patrimônio',eliminacao:'Eliminação: sem salário e com custo de vida crescente a cada rodada; falidos saem, o último vence'};
+function goalText(){const c=S.cfg;return c.mode==='fortuna'?`🎯 Alcance ${c.target} moedas`:c.mode==='percurso'?'🎯 Chegue primeiro à casa 100':c.mode==='tempo'?`🎯 Maior patrimônio após ${c.rounds} rodadas`:'🎯 Seja o último sobrevivente';}
+function renderLobby(){
+ const host=S.host===ui.me,me=pById(S,ui.me);const c=S.cfg;
+ $('#lobby').innerHTML=`<div class="logo sm">🎲 VIDA DE SORTE</div>
+ <div class="card"><div class="muted">Código da sala — passe para seus amigos</div><div class="code">${ui.room}</div>
+ <div class="row"><button onclick="copyLink()">🔗 Copiar link</button><button class="gray" onclick="leave()">Sair</button></div></div>
+ <div class="card"><h3>Jogadores (${S.players.length}/6)</h3>${S.players.map(p=>`<div class="lp"><span class="dot" style="background:${COLORS[p.col].c}"></span><b>${esc(p.name)}</b>${p.id===S.host?' 👑':''}${p.id===ui.me?' <span class="muted">(você)</span>':''}</div>`).join('')}
+ <div class="muted">Sua cor:</div><div class="row" style="justify-content:flex-start">${COLORS.map((k,i)=>`<span class="sw ${S.players.some(q=>q.col===i&&q.id!==ui.me)?'used':''} ${me&&me.col===i?'sel':''}" style="background:${k.c}" onclick="pickColor(${i})"></span>`).join('')}</div></div>
+ <div class="card"><h3>Regras da partida</h3>
+ ${host?`<label>Moedas iniciais</label><input id="cf_coins" type="number" value="${c.coins}" onchange="setCfg()">
+ <label>Modo de vitória</label><select id="cf_mode" onchange="setCfg()">${Object.keys(MODES).map(m=>`<option value="${m}" ${c.mode===m?'selected':''}>${MODES[m]}</option>`).join('')}</select>
+ ${c.mode==='fortuna'?`<label>Meta de patrimônio</label><input id="cf_target" type="number" value="${c.target}" onchange="setCfg()">`:''}
+ ${c.mode==='tempo'?`<label>Número de rodadas</label><input id="cf_rounds" type="number" value="${c.rounds}" onchange="setCfg()">`:''}
+ <button class="gold big" ${S.players.length<2?'disabled':''} onclick="startGame()">▶️ Começar partida</button>${S.players.length<2?'<div class="muted">Aguardando pelo menos 2 jogadores…</div>':''}`
+ :`<div>💰 Moedas iniciais: <b>${c.coins}</b></div><div>${esc(MODES[c.mode])}</div>${c.mode==='fortuna'?`<div>Meta: <b>${c.target}</b></div>`:''}${c.mode==='tempo'?`<div>Rodadas: <b>${c.rounds}</b></div>`:''}<div class="muted">⏳ Aguardando o anfitrião começar…</div>`}</div>`;}
+
+/* --- Jogo --- */
+function cellXY(n){const i=n-1,row=Math.floor(i/10),c=i%10;return{col:row%2===0?c:9-c,row};}
+function buildBoard(){let h='';for(let n=1;n<=N;n++){const{col,row}=cellXY(n),T=TYPES[TILES[n]];h+=`<div class="cell" id="c${n}" style="grid-column:${col+1};grid-row:${10-row};background:${T.c}" onclick="tileInfo(${n})"><b>${n}</b><span>${T.i}</span></div>`;}$('#board').innerHTML=h+'<div id="tokens"></div>';}
+function tileInfo(n){const T=TYPES[TILES[n]];const who=S?S.players.filter(p=>!p.out&&p.pos===n).map(p=>p.name).join(', '):'';toast(`Casa ${n}: ${T.i} ${T.n} — ${T.d}${who?' · Aqui: '+who:''}`);}
+const OFF=[[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2],[0,-.3],[0,.3]];
+function updateTokens(){
+ const tk=$('#tokens');if(!tk)return;const groups={};
+ S.players.filter(p=>!p.out).forEach(p=>{(groups[p.pos]=groups[p.pos]||[]).push(p);});
+ const ids=new Set();const curId=S.phase==='over'?null:cur(S).id;
+ for(const pos in groups){groups[pos].forEach((p,i)=>{
+  ids.add('tk-'+p.id);let el=document.getElementById('tk-'+p.id);
+  if(!el){el=document.createElement('div');el.id='tk-'+p.id;el.className='tok';tk.appendChild(el);}
+  const{col,row}=cellXY(+pos);const o=groups[pos].length>1?OFF[i]:[0,0];
+  el.style.left=`calc(${(col+.5)*10}% + ${o[0]} * var(--c))`;el.style.top=`calc(${(9-row+.5)*10}% + ${o[1]} * var(--c))`;
+  el.style.background=COLORS[p.col].c;el.textContent=p.name[0].toUpperCase();el.classList.toggle('cur',p.id===curId);});}
+ [...tk.children].forEach(e=>{if(!ids.has(e.id))e.remove();});
+ S.players.forEach(p=>{if(ui.prevPos[p.id]!==undefined&&ui.prevPos[p.id]!==p.pos&&!p.out){const c=document.getElementById('c'+p.pos);if(c){c.classList.remove('pulse');void c.offsetWidth;c.classList.add('pulse');}}ui.prevPos[p.id]=p.pos;});}
+function diceHtml(){const v=ui.diceShow||(S.dice?S.dice.v:[1,1,1]);const sum=ui.diceShow||!S.dice?'':v[0]+v[1]+v[2];return v.map(x=>`<div class="die ${ui.diceShow?'shake':''}">${x}</div>`).join('')+`<div class="sum">${sum===''?'':'= '+sum}</div>`;}
+function shuffleDice(ms){SND.dice();const iv=setInterval(()=>{ui.diceShow=[r6(),r6(),r6()];const d=$('#dice');if(d)d.innerHTML=diceHtml();},90);setTimeout(()=>{clearInterval(iv);ui.diceShow=null;const d=$('#dice');if(d)d.innerHTML=diceHtml();},ms);}
+async function rollClick(){
+ if(ui.rolling||ui.busy)return;ui.rolling=true;renderTop();
+ shuffleDice(900);await new Promise(r=>setTimeout(r,950));
+ await act('roll');ui.rolling=false;renderTop();}
+function renderTop(){
+ const p=cur(S),mine=p.id===ui.me;let ctl='';
+ if(S.phase==='over')ctl='<div class="wait"><b>Fim de jogo!</b></div>';
+ else if(S.phase==='roll'&&mine){
+  if(p.jail>0)ctl=`<div class="jail">⛓️ Você está preso (${p.jail} rodada(s)) · Fiança: ${p.bail}</div><div class="grid2"><button class="gold" ${p.cash<p.bail?'disabled':''} onclick="act('jailPay')">💰 Pagar fiança</button><button onclick="act('jailWait')">⏳ Esperar</button><button class="pink" onclick="act('jailEscape')">🏃 Tentar fuga</button>${p.anistia?`<button class="green" onclick="act('jailAnistia')">🕊️ Usar Anistia</button>`:''}</div>`;
+  else ctl=`<button class="gold big" ${ui.rolling?'disabled':''} onclick="rollClick()">🎲 JOGAR DADOS</button>`;}
+ else if(S.phase==='choose'&&S.modal&&S.modal.pid!==ui.me){const q=pById(S,S.modal.pid);ctl=`<div class="wait">⏳ ${esc(q.name)} está decidindo…</div>`;}
+ else if(S.phase==='choose')ctl='<div class="wait">Faça sua escolha…</div>';
+ else ctl=`<div class="wait">⏳ ${mine?'Confirme o resultado':'Aguardando '+esc(p.name)}…</div>`;
+ $('#top').innerHTML=`<div class="turn"><span class="dot" style="background:${COLORS[p.col].c}"></span>${mine?'Sua vez!':'Vez de '+esc(p.name)}<span class="goal">Rodada ${S.round}${S.cfg.mode==='tempo'?'/'+S.cfg.rounds:''} · ${goalText()}</span></div>
+ <div class="dice" id="dice">${diceHtml()}</div><div class="ctl">${ctl}</div>
+ <div class="mini"><button onclick="showLegend()">🗺️ Casas</button><button onclick="showRules()">📖 Regras</button><button onclick="toggleSound()">${ui.sound?'🔊':'🔇'} Som</button><button onclick="leave()">🚪 Sair</button></div>`;}
+function renderSide(){
+ const flags=p=>[p.shield?'🛡️':'',p.protect?'⛑️':'',p.double?'✨':'',p.fineShield?'🚫':'',p.insurance?'🧿':'',p.anistia?'🕊️':''].join('');
+ const curId=S.phase==='over'?null:cur(S).id;
+ const pl=S.players.map(p=>{const sp=p.spouse?pById(S,p.spouse):null;
+  return `<div class="pl ${p.id===curId?'cur':''} ${p.out?'out':''}" id="pc-${p.id}" style="border-left-color:${COLORS[p.col].c}" onclick="showHist('${p.id}')">
+  <div class="n">${esc(p.name)}${p.id===ui.me?' (você)':''} ${sp?'💍'+esc(sp.name):''} ${p.jail>0?'⛓️':''} ${p.skip>0?'⏸️':''} ${p.out?'💀 Falido':''} ${flags(p)}</div>
+  <div class="m"><span>💰 ${p.cash}</span><span>📈 ${p.inv}</span><span>💳 ${p.debt}</span><b>🏆 ${worth(p)}</b></div>
+  <div class="s">Casa ${p.pos} · ganhou ${p.earned} · perdeu ${p.lost}</div></div>`;}).join('');
+ const lg=S.log.slice(-14).reverse().map(l=>{const p=l.p?pById(S,l.p):null;return `<div>${p?`<span class="dot" style="background:${COLORS[p.col].c};width:10px;height:10px"></span> <b>${esc(p.name)}</b>: `:''}${esc(l.t)}</div>`;}).join('');
+ $('#side').innerHTML=`<h4 style="margin-top:0">👥 Jogadores</h4>${pl}<h4>📜 Histórico</h4><div class="log">${lg}</div>`;
+ S.players.forEach(p=>{const w=worth(p),pw=ui.prevWorth[p.id];if(pw!==undefined&&w!==pw){const el=document.getElementById('pc-'+p.id);if(el){const f=document.createElement('div');f.className='float';f.style.color=w>pw?'#69f0ae':'#ff5252';f.textContent=(w>pw?'+':'')+(w-pw);el.appendChild(f);setTimeout(()=>f.remove(),1500);}if(p.id===S.ev?.pid||true)w>pw?SND.coin():SND.bad();}ui.prevWorth[p.id]=w;});}
+function burst(emoji,cls,n){for(let i=0;i<n;i++){const e=document.createElement('div');e.className=cls;e.textContent=emoji[i%emoji.length];e.style.left=rnd(95)+'vw';e.style.animationDelay=(rnd(15)/10)+'s';document.body.appendChild(e);setTimeout(()=>e.remove(),5000);}}
+function onState(){
+ if(!S)return;
+ if(S.phase==='lobby'){showScreen('lobby');renderLobby();return;}
+ showScreen('game');if(!$('#board').children.length)buildBoard();
+ if(S.dice&&S.dice.id!==ui.diceSeen){ui.diceSeen=S.dice.id;shuffleDice(900);}
+ if(S.ev&&S.ev.id!==ui.evSeen){
+  ui.evSeen=S.ev.id;ui.stage=0;clearTimeout(ui.t1);clearTimeout(ui.t2);
+  ui.t1=setTimeout(()=>{ui.stage=1;SND.card();renderOverlay();},700);
+  ui.t2=setTimeout(()=>{ui.stage=2;renderOverlay();},1700);
+  if(S.ev.anim==='jail'){setTimeout(()=>{document.body.classList.add('flash');SND.jail();setTimeout(()=>document.body.classList.remove('flash'),900);},1700);}
+  if(S.ev.anim==='marry'){setTimeout(()=>{SND.marry();burst(['💖','💍','💒','💕'],'heart',16);},1700);}}
+ if(S.phase==='over'&&!ui.overSeen){ui.overSeen=true;SND.win();burst(['🎉','🏆','🪙','✨','🎊'],'conf',30);}
+ if(S.phase!=='over')ui.overSeen=false;
+ renderTop();renderSide();updateTokens();renderOverlay();}
+function toggleSound(){ui.sound=!ui.sound;localStorage.setItem('vds_sound',ui.sound?'1':'0');if(S&&S.phase!=='lobby')renderTop();}
+function dismiss(){ui.dismissed=S.ev&&S.ev.id;renderOverlay();}
+function closeInfo(){ui.info=null;S?renderOverlay():($('#overlay').className='',$('#overlay').innerHTML='');}
+function setInfo(h){ui.info=`<div class="modal">${h}<button class="gray" onclick="closeInfo()">Fechar</button></div>`;const o=$('#overlay');o.innerHTML=ui.info;o.className='on';}
+function showRules(){setInfo(`<h3>📖 Como jogar</h3><div style="font-size:14px;line-height:1.5">
+🎲 Na sua vez, jogue <b>3 dados</b> e avance a soma. Cada casa tem um efeito (toque nas casas do tabuleiro para ver).<br>
+💰 Todos começam com moedas. Se faltar dinheiro, o banco usa seus investimentos e depois vira <b>dívida</b>. Dívida alta sem patrimônio = <b>falência</b>.<br>
+🃏 Há mais de 100 cartas (sorte, azar, fortuna, prisão, casamento, armadilha, especiais...). Cartas especiais ficam guardadas e têm limite de 1 de cada tipo.<br>
+⛓️ <b>Preso?</b> Pague a fiança, espere as rodadas ou tente fugir (dado 4+).<br>
+💍 <b>Casamento</b> é opcional: o outro jogador pode recusar. Casados dividem alguns ganhos e custos. O divórcio custa 40 + 30% do seu dinheiro vai para o parceiro.<br>
+🏦 <b>Banco</b>: depositar rende 10% a cada visita; empréstimo de 100 (máx. 200 de dívida).<br>
+🎰 <b>Cassino</b>: escolha aposta e número do dado; acertou, ganha 5x.<br>
+🏁 No modo normal, ao dar a volta no tabuleiro você ganha 40 de salário.<br><br>
+<b>Modos:</b><br>${Object.values(MODES).map(m=>'• '+esc(m)).join('<br>')}</div>`);}
+function showLegend(){setInfo(`<h3>🗺️ Tipos de casa</h3>${Object.keys(TYPES).map(k=>{const T=TYPES[k];return `<div class="leg"><i style="background:${T.c}">${T.i}</i><div><b>${T.n}</b><br><span class="muted">${esc(T.d)}</span></div></div>`;}).join('')}`);}
+function showSettings(){setInfo(`<h3>⚙️ Configurações</h3><button onclick="toggleSound();showSettings()">${ui.sound?'🔊 Som ligado':'🔇 Som desligado'}</button><div class="muted">Seu progresso é salvo automaticamente na nuvem. Para voltar a uma partida, use "Continuar partida" ou o código da sala.</div>`);}
+function showHist(id){const p=pById(S,id);const l=S.log.filter(x=>x.p===id).slice(-15).reverse();setInfo(`<h3>📜 ${esc(p.name)}</h3><div class="muted">Casa ${p.pos} · 💰${p.cash} 📈${p.inv} 💳${p.debt} · ganhou ${p.earned} · perdeu ${p.lost}</div><div class="log">${l.map(x=>`<div>${esc(x.t)}</div>`).join('')||'Sem eventos ainda.'}</div>`);}
+function modalHtml(){
+ const p=cur(S),m=S.modal,me=pById(S,ui.me);
+ if(m.kind==='bank')return `<div class="modal"><h3>🏦 Banco</h3><div>💰 Dinheiro: <b>${me.cash}</b> · 📈 Investido: <b>${me.inv}</b> · 💳 Dívida: <b>${me.debt}</b></div>
+  <div class="grid2"><button ${me.cash<=0?'disabled':''} onclick="act('bank',{op:'dep',amt:50})">Depositar 50</button><button ${me.cash<=0?'disabled':''} onclick="act('bank',{op:'dep',amt:0})">Depositar tudo</button>
+  <button ${me.inv<=0?'disabled':''} onclick="act('bank',{op:'wd',amt:50})">Retirar 50</button><button ${me.inv<=0?'disabled':''} onclick="act('bank',{op:'wd',amt:0})">Retirar tudo</button>
+  <button ${me.debt<=0||me.cash<=0?'disabled':''} onclick="act('bank',{op:'repay'})">Pagar dívida</button><button ${me.debt>=200?'disabled':''} onclick="act('bank',{op:'loan'})">Empréstimo +100</button></div>
+  <button class="gold" onclick="act('bank',{op:'done'})">✔️ Concluir</button></div>`;
+ if(m.kind==='casino')return `<div class="modal"><h3>🎰 Cassino</h3><div>Saldo: <b>${me.cash}</b> · Acertou o número do dado? Ganha 5x!</div>
+  <div class="muted">Aposta</div><div class="opt">${[10,25,50].map(b=>`<button class="${ui.bet===b?'sel':''}" ${me.cash<b?'disabled':''} onclick="ui.bet=${b};renderOverlay()">${b}</button>`).join('')}</div>
+  <div class="muted">Seu número</div><div class="opt">${[1,2,3,4,5,6].map(n=>`<button class="${ui.num===n?'sel':''}" onclick="ui.num=${n};renderOverlay()">${n}</button>`).join('')}</div>
+  <button class="pink" ${me.cash<ui.bet?'disabled':''} onclick="act('casino',{bet:ui.bet,num:ui.num})">🎲 Apostar ${ui.bet}</button><button class="gray" onclick="act('casino',{bet:0,num:1})">Sair sem apostar</button></div>`;
+ if(m.kind==='marry'){const c=alive(S).filter(q=>q.id!==me.id&&!q.spouse);return `<div class="modal"><h3>💍 Casamento</h3><div>Escolha com quem propor casamento (ele pode recusar):</div>${c.map(q=>`<button style="background:${COLORS[q.col].c}" onclick="act('marryPick',{target:'${q.id}'})">💘 ${esc(q.name)}</button>`).join('')}<button class="gray" onclick="act('marrySkip')">Agora não</button></div>`;}
+ if(m.kind==='proposal'){const f=pById(S,m.from);return `<div class="modal"><h3>💍 Pedido de casamento!</h3><div><b>${esc(f.name)}</b> quer se casar com você. Aceita?</div><button class="pink" onclick="act('proposal',{yes:true})">💖 Aceito!</button><button class="gray" onclick="act('proposal',{yes:false})">Recusar</button></div>`;}
+ if(m.kind==='bail'){const j=alive(S).filter(q=>q.id!==me.id&&q.jail>0);return `<div class="modal"><h3>🔓 Casa da Fiança</h3><div>Pague 40 moedas para libertar um preso:</div>${j.map(q=>`<button style="background:${COLORS[q.col].c}" onclick="act('bailPick',{target:'${q.id}'})">Libertar ${esc(q.name)}</button>`).join('')}<button class="gray" onclick="act('bailSkip')">Não ajudar</button></div>`;}
+ return '';}
+function evHtml(){
+ const e=S.ev,col=catColor(e.cat),actor=pById(S,e.pid),mine=actor.id===ui.me,st=ui.stage;
+ const card=st===0?`<div class="cardx back">🎴<br>VIDA<br>DE SORTE</div>`:`<div class="cardx front" style="--cc:${col}"><div class="chead">${esc(catName(e.cat))}</div><div class="cicon">${e.icon}</div><div class="cname">${esc(e.name)}</div><div class="cdesc">${esc(e.desc)}</div>${st>=2&&e.lines.length?`<ul class="clines">${e.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}</div>`;
+ const btn=st>=2?(mine?`<button class="gold big" onclick="act('ack')">OK ▶</button>`:`<div class="wait">Aguardando ${esc(actor.name)}…</div><button class="gray" onclick="dismiss()">Fechar</button>`):'';
+ return `<div class="evbox"><div class="who"><span class="dot" style="background:${COLORS[actor.col].c}"></span> ${esc(actor.name)}</div>${card}${btn}</div>`;}
+function overHtml(){
+ const w=pById(S,S.winner),rk=S.players.slice().sort((a,b)=>worth(b)-worth(a));
+ return `<div class="modal"><h3 style="text-align:center;font-size:26px">🏆 ${esc(w.name)} venceu!</h3>${rk.map((p,i)=>`<div class="lp"><b>${i+1}º</b><span class="dot" style="background:${COLORS[p.col].c}"></span>${esc(p.name)} ${p.out?'💀':''}<span style="margin-left:auto">🏆 ${worth(p)}</span></div>`).join('')}
+ ${S.host===ui.me?`<button class="gold" onclick="act('newgame')">🔁 Nova partida (mesma sala)</button>`:'<div class="muted">O anfitrião pode iniciar uma nova partida.</div>'}<button class="gray" onclick="leave()">Sair</button></div>`;}
+function renderOverlay(){
+ if(!S)return;const o=$('#overlay');let h='';
+ if(ui.info)h=ui.info;
+ else if(S.phase==='over')h=overHtml();
+ else if(S.phase==='choose'&&S.modal&&S.modal.pid===ui.me)h=modalHtml();
+ else if(S.phase==='ack'&&S.ev&&S.ev.id!==ui.dismissed)h=evHtml();
+ o.innerHTML=h;o.className=h?'on':'';}
+
+/* --- Início --- */
+renderHome();
+if(initSb()){const c=hashCode();const saved=localStorage.getItem('vds_room');if(saved&&(!c||c===saved))continueGame();}
+</script></body></html>
