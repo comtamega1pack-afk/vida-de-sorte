@@ -103,7 +103,7 @@ h4{margin:10px 0 6px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /*LOGIC*/
-const N=100;
+const N=150;
 const COLORS=[{n:'Vermelho',c:'#e53935'},{n:'Azul',c:'#1e88e5'},{n:'Verde',c:'#43a047'},{n:'Amarelo',c:'#fdd835'},{n:'Roxo',c:'#8e24aa'},{n:'Laranja',c:'#fb8c00'}];
 const TYPES={
 inicio:{i:'🏁',c:'#43a047',n:'Início',d:'Ponto de partida. Ao passar por aqui (dando a volta) você recebe 40 moedas de salário.'},
@@ -123,10 +123,11 @@ hospital:{i:'🏥',c:'#00acc1',n:'Hospital',d:'Despesas médicas ou repouso (per
 viagem:{i:'✈️',c:'#29b6f6',n:'Viagem',d:'Avance várias casas.'},
 impostos:{i:'🧾',c:'#6d4c41',n:'Impostos',d:'Pague 10% do que você tem (mínimo 10).'},
 divorcio:{i:'💔',c:'#ad1457',n:'Divórcio',d:'Se casado: separação com custo e divisão de bens.'},
+assassinato:{i:'🗡️',c:'#b71c1c',n:'Assassinato',d:'Escolha um jogador para atacar. A vítima pode usar uma defesa; sem defesa, perde 12 casas.'},
 neutro:{i:'🌿',c:'#9ccc65',n:'Descanso',d:'Nada acontece. Respire!'},
 fim:{i:'🏆',c:'#ff7043',n:'Chegada',d:'Última casa! No modo Percurso, quem chegar vence. Nos outros modos rende 100 moedas.'}
 };
-const SPECIAL={1:'inicio',8:'banco',12:'tesouro',15:'casamento',23:'cadeia',25:'viagem',30:'cassino',33:'tesouro',37:'hospital',44:'viagem',47:'cadeia',51:'impostos',55:'tesouro',58:'fianca',65:'divorcio',68:'hospital',72:'banco',77:'tesouro',79:'cassino',82:'viagem',86:'cadeia',90:'impostos',93:'casamento',100:'fim'};
+const SPECIAL={1:'inicio',8:'banco',12:'tesouro',15:'casamento',23:'cadeia',25:'viagem',30:'cassino',33:'tesouro',37:'hospital',44:'viagem',47:'cadeia',51:'impostos',55:'tesouro',58:'fianca',65:'divorcio',68:'hospital',72:'banco',77:'tesouro',79:'cassino',82:'viagem',86:'cadeia',90:'impostos',93:'casamento',101:'sorte',106:'armadilha',110:'assassinato',114:'tesouro',119:'cassino',123:'azar',127:'cadeia',131:'assassinato',135:'fortuna',139:'hospital',143:'assassinato',147:'banco',150:'fim'};
 const CYC=['sorte','azar','fortuna','armadilha','ganho','perda','sorte','azar','neutro','armadilha','fortuna','sorte'];
 const TILES=[];for(let n=1;n<=N;n++)TILES[n]=SPECIAL[n]||CYC[n%CYC.length];
 const JAILPOS=23;
@@ -211,6 +212,7 @@ armadilha|🧌|Comerciante trapaceiro|Você foi enganado por um comerciante! Pag
 armadilha|🗺️|Perdido|Você perdeu o caminho! Retorne à última casa especial.|0|0|lastspecial
 armadilha|🏴‍☠️|Bandidos|Capturado por bandidos! Pague 60 moedas ou fique 2 rodadas sem jogar.|0|0|bandits
 especial|🛡️|SEGUNDA CHANCE|Ignore o próximo acontecimento negativo.|0|0|shield
+especial|🦺|COLETE À PROVA DE TUDO|Ganhe uma defesa contra uma tentativa de assassinato.|0|0|defense
 especial|⛑️|PROTEÇÃO|Você não perde moedas na próxima carta de azar.|0|0|protect
 especial|🌀|TELETRANSPORTE|Avance 10 casas.|0|10|
 especial|🔄|REVIRAVOLTA|Troque de posição com outro jogador (sorteado).|0|0|swap
@@ -252,7 +254,7 @@ const cur=S=>S.players[S.turn];
 const pById=(S,id)=>S.players.find(p=>p.id===id);
 const worth=p=>p.cash+p.inv-p.debt;
 const alive=S=>S.players.filter(p=>!p.out);
-function mkPlayer(id,name,col){return{id,name,col,pos:1,cash:0,inv:0,debt:0,earned:0,lost:0,jail:0,bail:80,skip:0,spouse:null,out:false,shield:false,protect:false,double:false,fineShield:false,insurance:false,anistia:false};}
+function mkPlayer(id,name,col){return{id,name,col,pos:1,cash:0,inv:0,debt:0,earned:0,lost:0,jail:0,bail:80,skip:0,spouse:null,out:false,shield:false,protect:false,double:false,fineShield:false,insurance:false,anistia:false,defense:0};}
 function logAdd(S,pid,t){S.log.push({p:pid,t});if(S.log.length>80)S.log.shift();}
 function newEv(S,p,o){o=o||{};S.ev={id:uid(),pid:p.id,icon:o.icon||'🎲',name:o.name||'Jogada',cat:o.cat||'neutro',desc:o.desc||'',lines:[],anim:''};}
 function retitle(S,o){Object.assign(S.ev,{icon:o.icon,name:o.name,cat:o.cat,desc:o.desc});}
@@ -310,6 +312,7 @@ function applyCard(S,p,c,depth){
   case 'fineshield':p.fineShield=true;note(S,p,'🚫 Próxima multa será ignorada.');break;
   case 'insurance':p.insurance=true;note(S,p,'🧿 Seguro ativo: +50 ao cair em casa de azar.');break;
   case 'anistia':p.anistia=true;note(S,p,'🕊️ Anistia guardada para quando você for preso.');break;
+   case 'defense':p.defense=Math.min(3,(p.defense||0)+1);note(S,p,`🦺 Você ganhou uma defesa. Total: ${p.defense}.`);break;
   case 'again':S.again=true;note(S,p,'🎲 Você joga novamente!');break;
   case 'swap':{const o=alive(S).filter(q=>q.id!==p.id);if(!o.length)break;const q=pick(o);const t=p.pos;p.pos=q.pos;q.pos=t;note(S,p,`🔄 Trocou de lugar com ${q.name}.`);break;}
   case 'steal':{const o=alive(S).filter(q=>q.id!==p.id).sort((a,b)=>b.cash-a.cash);if(!o.length)break;const q=o[0];const t=Math.min(+a1,q.cash);q.cash-=t;q.lost+=t;p.cash+=t;p.earned+=t;note(S,p,`🦹 Roubou ${t} moedas de ${q.name}.`);break;}
@@ -337,6 +340,7 @@ function land(S,p,depth){
   case 'banco':{if(p.inv>0){const i=Math.round(p.inv*.1);p.inv+=i;p.earned+=i;note(S,p,`🏦 Juros: +${i} moedas nos investimentos.`);}else note(S,p,'🏦 Bem-vindo ao banco.');S.modal={kind:'bank',pid:p.id};break;}
   case 'cassino':note(S,p,'🎰 Faça sua aposta!');S.modal={kind:'casino',pid:p.id};break;
   case 'casamento':if(p.spouse)drawApply(S,p,'casamento',depth);else startMarry(S,p);break;
+   case 'assassinato':{const targets=alive(S).filter(q=>q.id!==p.id);if(!targets.length){note(S,p,'🗡️ Não há outro jogador disponível para atacar.');break;}S.modal={kind:'murder',pid:p.id};break;}
   case 'divorcio':doDivorce(S,p);break;
   case 'fim':if(S.cfg.mode!=='percurso'){const g=gain(S,p,100);note(S,p,`🏆 Chegou ao fim do percurso: +${g} moedas!`);}break;
  }}
@@ -369,7 +373,7 @@ function allowed(S,me,n){
  if(ROLLACT.includes(n))return S.phase==='roll'&&p.id===me&&(n==='roll'?p.jail===0:p.jail>0);
  if(n==='ack')return S.phase==='ack'&&p.id===me;
  if(S.phase!=='choose'||!S.modal||S.modal.pid!==me)return false;
- const ok={bank:['bank'],casino:['casino'],marry:['marryPick','marrySkip'],proposal:['proposal'],bail:['bailPick','bailSkip']}[S.modal.kind]||[];
+ const ok={bank:['bank'],casino:['casino'],marry:['marryPick','marrySkip'],proposal:['proposal'],bail:['bailPick','bailSkip'],murder:['murderPick','murderSkip'],murderDefense:['murderDefend','murderHit']}[S.modal.kind]||[];
  return ok.includes(n);}
 const ACTIONS={
  roll(S){const p=cur(S);const d=[r6(),r6(),r6()];const sum=d[0]+d[1]+d[2];S.dice={id:uid(),v:d};
@@ -493,8 +497,8 @@ function setCfg(){mutate(ns=>{if(ns.host!==ui.me||ns.phase!=='lobby')return fals
  if(g('cf_target'))ns.cfg.target=Math.max(300,+g('cf_target').value||1000);
  if(g('cf_rounds'))ns.cfg.rounds=Math.max(3,Math.min(100,+g('cf_rounds').value||20));});}
 function startGame(){mutate(ns=>{if(ns.host!==ui.me||ns.players.length<2||ns.phase!=='lobby')return false;initGame(ns);});}
-const MODES={fortuna:'Fortuna: vence quem alcançar a meta de patrimônio',percurso:'Percurso: vence quem chegar primeiro à casa 100',tempo:'Tempo: após N rodadas vence o maior patrimônio',eliminacao:'Eliminação: sem salário e com custo de vida crescente a cada rodada; falidos saem, o último vence'};
-function goalText(){const c=S.cfg;return c.mode==='fortuna'?`🎯 Alcance ${c.target} moedas`:c.mode==='percurso'?'🎯 Chegue primeiro à casa 100':c.mode==='tempo'?`🎯 Maior patrimônio após ${c.rounds} rodadas`:'🎯 Seja o último sobrevivente';}
+const MODES={fortuna:'Fortuna: vence quem alcançar a meta de patrimônio',percurso:'Percurso: vence quem chegar primeiro à casa 150',tempo:'Tempo: após N rodadas vence o maior patrimônio',eliminacao:'Eliminação: sem salário e com custo de vida crescente a cada rodada; falidos saem, o último vence'};
+function goalText(){const c=S.cfg;return c.mode==='fortuna'?`🎯 Alcance ${c.target} moedas`:c.mode==='percurso'?'🎯 Chegue primeiro à casa 150':c.mode==='tempo'?`🎯 Maior patrimônio após ${c.rounds} rodadas`:'🎯 Seja o último sobrevivente';}
 function renderLobby(){
  const host=S.host===ui.me,me=pById(S,ui.me);const c=S.cfg;
  $('#lobby').innerHTML=`<div class="logo sm">🎲 VIDA DE SORTE</div>
@@ -526,7 +530,7 @@ function cellXY(n){
  return{col:0,row:0};
 }
 let boardPoints=[];
-const BOARD_PATH='M100 130 H900 C940 130 960 150 960 190 V250 C960 290 940 310 900 310 H100 C60 310 40 330 40 370 V430 C40 470 60 490 100 490 H900 C940 490 960 510 960 550 V610 C960 650 940 670 900 670 H100 C60 670 40 690 40 730 V790 C40 830 60 850 100 850 H900';
+const BOARD_PATH='M100 100 H900 Q950 100 950 150 V160 Q950 210 900 210 H100 Q50 210 50 260 V270 Q50 320 100 320 H900 Q950 320 950 370 V380 Q950 430 900 430 H100 Q50 430 50 480 V490 Q50 540 100 540 H900 Q950 540 950 590 V600 Q950 650 900 650 H100 Q50 650 50 700 V710 Q50 760 100 760 H900 Q950 760 950 810 V820 Q950 870 900 870 H100';
 function buildBoard(){
  const NS='http://www.w3.org/2000/svg';
  const temp=document.createElementNS(NS,'svg');temp.setAttribute('viewBox','0 0 1000 1000');
@@ -545,7 +549,7 @@ function buildBoard(){
   const q=boardPoints[n],T=TYPES[TILES[n]],isEnd=n===N,isStart=n===1;
   cells+=`<g class="board-cell" id="c${n}" data-n="${n}" transform="translate(${q.x.toFixed(2)} ${q.y.toFixed(2)}) rotate(${q.angle.toFixed(2)})" onclick="tileInfo(${n})" style="cursor:pointer"><rect x="-21" y="-27" width="42" height="54" rx="8" fill="${T.c}" stroke="${isStart?'#fff176':isEnd?'#ffca28':'#fff'}" stroke-width="${isStart||isEnd?4:2}"/><rect x="-17.5" y="-23.5" width="35" height="47" rx="5" fill="none" stroke="#ffffff66" stroke-width="1"/><text x="-14" y="-12" text-anchor="middle" font-size="11" font-weight="900" fill="#fff" stroke="#333" stroke-width=".7" paint-order="stroke">${n}</text><text x="0" y="10" text-anchor="middle" font-size="23" dominant-baseline="middle">${T.i}</text></g>`;
  }
- $('#board').innerHTML=`<svg class="board-svg" viewBox="0 0 1000 1000" role="img" aria-label="Tabuleiro com estrada sinuosa de 100 casas"><defs><linearGradient id="meadow" x2="0" y2="1"><stop stop-color="#b8cb79"/><stop offset="1" stop-color="#6e9b58"/></linearGradient><linearGradient id="road" x2="0" y2="1"><stop stop-color="#fff5d6"/><stop offset="1" stop-color="#e4d3a5"/></linearGradient><filter id="roadShadow"><feGaussianBlur stdDeviation="10"/></filter></defs><rect width="1000" height="1000" fill="url(#meadow)"/>${scenery}<path d="${BOARD_PATH}" fill="none" stroke="#34543b" stroke-width="104" stroke-linecap="round" stroke-linejoin="round" opacity=".32" transform="translate(0 8)" filter="url(#roadShadow)"/><path d="${BOARD_PATH}" fill="none" stroke="#51432f" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"/><path d="${BOARD_PATH}" fill="none" stroke="url(#road)" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/><path d="${BOARD_PATH}" fill="none" stroke="#bba879" stroke-width="2" stroke-dasharray="5 9" opacity=".65"/>${cells}<g transform="translate(100 130)"><circle r="28" fill="#2e7d32" stroke="#fff" stroke-width="5"/><text text-anchor="middle" y="7" font-size="24">🏁</text></g><g transform="translate(900 850)"><circle r="31" fill="#ffd54f" stroke="#7b4f00" stroke-width="5"/><text text-anchor="middle" y="8" font-size="27">🏆</text></g><g transform="translate(500 500)"><rect x="-92" y="-43" width="184" height="86" rx="22" fill="#284b37" stroke="#e9d69b" stroke-width="4" opacity=".92"/><text x="0" y="-5" text-anchor="middle" font-size="24" font-weight="900" fill="#fff0bd">🎲 VIDA DE SORTE</text><text x="0" y="20" text-anchor="middle" font-size="13" fill="#fff">Um caminho de surpresas!</text></g></svg><div id="tokens"></div>`;
+ $('#board').innerHTML=`<svg class="board-svg" viewBox="0 0 1000 1000" role="img" aria-label="Tabuleiro com estrada sinuosa de 150 casas"><defs><linearGradient id="meadow" x2="0" y2="1"><stop stop-color="#b8cb79"/><stop offset="1" stop-color="#6e9b58"/></linearGradient><linearGradient id="road" x2="0" y2="1"><stop stop-color="#fff5d6"/><stop offset="1" stop-color="#e4d3a5"/></linearGradient><filter id="roadShadow"><feGaussianBlur stdDeviation="10"/></filter></defs><rect width="1000" height="1000" fill="url(#meadow)"/>${scenery}<path d="${BOARD_PATH}" fill="none" stroke="#34543b" stroke-width="104" stroke-linecap="round" stroke-linejoin="round" opacity=".32" transform="translate(0 8)" filter="url(#roadShadow)"/><path d="${BOARD_PATH}" fill="none" stroke="#51432f" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"/><path d="${BOARD_PATH}" fill="none" stroke="url(#road)" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/><path d="${BOARD_PATH}" fill="none" stroke="#bba879" stroke-width="2" stroke-dasharray="5 9" opacity=".65"/>${cells}<g transform="translate(100 100)"><circle r="28" fill="#2e7d32" stroke="#fff" stroke-width="5"/><text text-anchor="middle" y="7" font-size="24">🏁</text></g><g transform="translate(100 870)"><circle r="31" fill="#ffd54f" stroke="#7b4f00" stroke-width="5"/><text text-anchor="middle" y="8" font-size="27">🏆</text></g><g transform="translate(500 500)"><rect x="-92" y="-43" width="184" height="86" rx="22" fill="#284b37" stroke="#e9d69b" stroke-width="4" opacity=".92"/><text x="0" y="-5" text-anchor="middle" font-size="24" font-weight="900" fill="#fff0bd">🎲 VIDA DE SORTE</text><text x="0" y="20" text-anchor="middle" font-size="13" fill="#fff">Um caminho de surpresas!</text></g></svg><div id="tokens"></div>`;
 }
 function tileInfo(n){const T=TYPES[TILES[n]];const who=S?S.players.filter(p=>!p.out&&p.pos===n).map(p=>p.name).join(', '):'';toast(`Casa ${n}: ${T.i} ${T.n} — ${T.d}${who?' · Aqui: '+who:''}`);}
 const OFF=[[-7,-7],[7,-7],[-7,7],[7,7],[0,-10],[0,10]];
@@ -619,7 +623,7 @@ function renderSide(){
  const curId=S.phase==='over'?null:cur(S).id;
  const pl=S.players.map(p=>{const sp=p.spouse?pById(S,p.spouse):null;
   return `<div class="pl ${p.id===curId?'cur':''} ${p.out?'out':''}" id="pc-${p.id}" style="border-left-color:${COLORS[p.col].c}" onclick="showHist('${p.id}')">
-  <div class="n">${esc(p.name)}${p.id===ui.me?' (você)':''} ${sp?'💍'+esc(sp.name):''} ${p.jail>0?'⛓️':''} ${p.skip>0?'⏸️':''} ${p.out?'💀 Falido':''} ${flags(p)}</div>
+  <div class="n">${esc(p.name)}${p.id===ui.me?' (você)':''} ${sp?'💍'+esc(sp.name):''} ${p.jail>0?'⛓️':''} ${p.skip>0?'⏸️':''} ${p.out?'💀 Falido':''} ${p.defense?'🦺'+p.defense:''} ${flags(p)}</div>
   <div class="m"><span>💰 ${p.cash}</span><span>📈 ${p.inv}</span><span>💳 ${p.debt}</span><b>🏆 ${worth(p)}</b></div>
   <div class="s">Casa ${p.pos} · ganhou ${p.earned} · perdeu ${p.lost}</div></div>`;}).join('');
  const lg=S.log.slice(-14).reverse().map(l=>{const p=l.p?pById(S,l.p):null;return `<div>${p?`<span class="dot" style="background:${COLORS[p.col].c};width:10px;height:10px"></span> <b>${esc(p.name)}</b>: `:''}${esc(l.t)}</div>`;}).join('');
@@ -640,13 +644,13 @@ function dismiss(){ui.dismissed=S.ev&&S.ev.id;renderOverlay();}
 function closeInfo(){ui.info=null;S?renderOverlay():($('#overlay').className='',$('#overlay').innerHTML='');}
 function setInfo(h){ui.info=`<div class="modal">${h}<button class="gray" onclick="closeInfo()">Fechar</button></div>`;const o=$('#overlay');o.innerHTML=ui.info;o.className='on';}
 function showRules(){setInfo(`<h3>📖 Como jogar</h3><div style="font-size:14px;line-height:1.5">
-🎲 Na sua vez, jogue <b>3 dados</b> e avance a soma. Cada casa tem um efeito (toque nas casas do tabuleiro para ver).<br>
+🎲 Na sua vez, jogue <b>3 dados</b> e avance a soma pelas 150 casas. Cada casa tem um efeito (toque nas casas do tabuleiro para ver).<br>
 💰 Todos começam com moedas. Se faltar dinheiro, o banco usa seus investimentos e depois vira <b>dívida</b>. Dívida alta sem patrimônio = <b>falência</b>.<br>
 🃏 Há mais de 100 cartas (sorte, azar, fortuna, prisão, casamento, armadilha, especiais...). Cartas especiais ficam guardadas e têm limite de 1 de cada tipo.<br>
 ⛓️ <b>Preso?</b> Pague a fiança, espere as rodadas ou tente fugir (dado 4+).<br>
 💍 <b>Casamento</b> é opcional: o outro jogador pode recusar. Casados dividem alguns ganhos e custos. O divórcio custa 40 + 30% do seu dinheiro vai para o parceiro.<br>
 🏦 <b>Banco</b>: depositar rende 10% a cada visita; empréstimo de 100 (máx. 200 de dívida).<br>
-🎰 <b>Cassino</b>: escolha aposta e número do dado; acertou, ganha 5x.<br>
+🎰 <b>Cassino</b>: escolha aposta e número do dado; acertou, ganha 5x.<br>🗡️ <b>Assassinato</b>: quem cair escolhe um alvo. A vítima pode gastar uma defesa; sem defesa, volta 12 casas. Colete à prova de tudo concede uma defesa.<br>
 🏁 No modo normal, ao dar a volta no tabuleiro você ganha 40 de salário.<br><br>
 <b>Modos:</b><br>${Object.values(MODES).map(m=>'• '+esc(m)).join('<br>')}</div>`);}
 function showLegend(){setInfo(`<h3>🗺️ Tipos de casa</h3>${Object.keys(TYPES).map(k=>{const T=TYPES[k];return `<div class="leg"><i style="background:${T.c}">${T.i}</i><div><b>${T.n}</b><br><span class="muted">${esc(T.d)}</span></div></div>`;}).join('')}`);}
