@@ -408,6 +408,13 @@ const ACTIONS={
   S.phase='ack';},
  bailPick(S,a){const p=cur(S);const q=pById(S,a.target);if(!q||q.jail<=0||p.cash<40)return false;lose(S,p,40);q.jail=0;S.modal=null;note(S,p,`🔓 ${p.name} pagou 40 moedas e libertou ${q.name}!`);S.phase='ack';},
  bailSkip(S){S.modal=null;S.phase='ack';note(S,cur(S),'Você preferiu não ajudar.');},
+ murderPick(S,a){const p=cur(S);const q=pById(S,a.target);if(!q||q.out||q.id===p.id)return false;
+  note(S,p,`🗡️ ${p.name} tentou assassinar ${q.name}!`);
+  if(q.defense>0){S.modal={kind:'murderDefense',pid:q.id,from:p.id};return;}
+  q.pos=Math.max(1,q.pos-12);S.modal=null;note(S,p,`💀 ${q.name} não tinha defesa e voltou 12 casas (casa ${q.pos}).`);S.phase='ack';},
+ murderSkip(S){const p=cur(S);S.modal=null;note(S,p,'🗡️ Você desistiu de atacar.');S.phase='ack';},
+ murderDefend(S){const p=cur(S);const q=pById(S,S.modal.pid);if(!q||q.defense<=0)return false;q.defense--;S.modal=null;note(S,p,`🦺 ${q.name} usou uma defesa e escapou! Defesas restantes: ${q.defense}.`);S.phase='ack';},
+ murderHit(S){const p=cur(S);const q=pById(S,S.modal.pid);S.modal=null;q.pos=Math.max(1,q.pos-12);note(S,p,`💀 ${q.name} não se defendeu e voltou 12 casas (casa ${q.pos}).`);S.phase='ack';},
  newgame(S){S.phase='lobby';S.modal=null;S.ev=null;S.winner=null;S.dice=null;S.players.forEach(p=>Object.assign(p,mkPlayer(p.id,p.name,p.col)));}
 };
 /*ENDLOGIC*/
@@ -669,6 +676,8 @@ function modalHtml(){
   <button class="pink" ${me.cash<ui.bet?'disabled':''} onclick="act('casino',{bet:ui.bet,num:ui.num})">🎲 Apostar ${ui.bet}</button><button class="gray" onclick="act('casino',{bet:0,num:1})">Sair sem apostar</button></div>`;
  if(m.kind==='marry'){const c=alive(S).filter(q=>q.id!==me.id&&!q.spouse);return `<div class="modal"><h3>💍 Casamento</h3><div>Escolha com quem propor casamento (ele pode recusar):</div>${c.map(q=>`<button style="background:${COLORS[q.col].c}" onclick="act('marryPick',{target:'${q.id}'})">💘 ${esc(q.name)}</button>`).join('')}<button class="gray" onclick="act('marrySkip')">Agora não</button></div>`;}
  if(m.kind==='proposal'){const f=pById(S,m.from);return `<div class="modal"><h3>💍 Pedido de casamento!</h3><div><b>${esc(f.name)}</b> quer se casar com você. Aceita?</div><button class="pink" onclick="act('proposal',{yes:true})">💖 Aceito!</button><button class="gray" onclick="act('proposal',{yes:false})">Recusar</button></div>`;}
+ if(m.kind==='murder'){const t=alive(S).filter(q=>q.id!==me.id);return `<div class="modal"><h3>🗡️ Assassinato</h3><div>Escolha quem atacar. Sem defesa, a vítima volta 12 casas:</div>${t.map(q=>`<button style="background:${COLORS[q.col].c}" onclick="act('murderPick',{target:'${q.id}'})">🗡️ ${esc(q.name)}${q.defense?' 🦺'+q.defense:''}</button>`).join('')}<button class="gray" onclick="act('murderSkip')">Não atacar</button></div>`;}
+ if(m.kind==='murderDefense'){const f=pById(S,m.from);return `<div class="modal"><h3>🗡️ Você foi atacado!</h3><div><b>${esc(f.name)}</b> tentou te assassinar. Você tem <b>${me.defense}</b> defesa(s). Usar uma?</div><button class="green" onclick="act('murderDefend')">🦺 Usar defesa</button><button class="red" onclick="act('murderHit')">Não usar (voltar 12 casas)</button></div>`;}
  if(m.kind==='bail'){const j=alive(S).filter(q=>q.id!==me.id&&q.jail>0);return `<div class="modal"><h3>🔓 Casa da Fiança</h3><div>Pague 40 moedas para libertar um preso:</div>${j.map(q=>`<button style="background:${COLORS[q.col].c}" onclick="act('bailPick',{target:'${q.id}'})">Libertar ${esc(q.name)}</button>`).join('')}<button class="gray" onclick="act('bailSkip')">Não ajudar</button></div>`;}
  return '';}
 function evHtml(){
