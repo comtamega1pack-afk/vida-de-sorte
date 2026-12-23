@@ -33,7 +33,7 @@ button{background:#f2b632;color:#222;font-weight:700;cursor:pointer}
 </head>
 <body>
 <div id="home" class="col">
-  <h1>🁫 DOMINÓ ONLINE</h1>
+  <h1>DOMINÓ ONLINE</h1>
   <input id="name" maxlength="14" placeholder="Seu apelido">
   <button onclick="go('create')">Criar sala</button>
   <input id="code" maxlength="5" placeholder="Código da sala">
@@ -114,7 +114,7 @@ const DOTS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 
 const half = (n) => `<span class="h">${[0,1,2,3,4,5,6,7,8].map((c) => DOTS[n].includes(c) ? "<i></i>" : "<b></b>").join("")}</span>`;
 const tile = (t, v, extra = "") => `<div class="t ${v ? "v" : ""} ${extra}">${half(t[0])}${half(t[1])}</div>`;
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const player = (s, i, g) => `<div class="p ${g && !g.over && g.turn === i ? "turn" : ""}">${s.bot ? "🤖" : s.away ? "📴" : "👤"} ${esc(s.name)}${i === S.me ? " (você)" : ""}${g ? ` · 🁣 ${s.tiles} · ${s.score} pts` : ""}</div>`;
+const player = (s, i, g) => `<div class="p ${g && !g.over && g.turn === i ? "turn" : ""}">${s.bot ? "🤖" : s.away ? "📴" : "👤"} ${esc(s.name)}${i === S.me ? " (você)" : ""}${g ? ` · ${s.tiles} pedras · ${s.score} pts` : ""}</div>`;
 
 function render() {
   const g = S.game;
