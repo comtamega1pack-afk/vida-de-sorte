@@ -30,6 +30,11 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
 #colors button{width:40px;height:40px;padding:0;background:var(--face);color:var(--dot);border:3px solid transparent;font-size:1.3rem}
 #colors button.sel{border-color:#f2b632}
 #table .t.end{outline:2px solid #f2b632}
+#banner{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:9;opacity:0}
+#banner b{font-size:2.6rem;color:#f2b632;text-shadow:0 4px 0 #000,0 0 24px #000}
+#banner span{font-size:1.3rem;font-weight:700;text-shadow:0 2px 6px #000}
+#banner i{position:absolute;top:-20px;width:9px;height:14px}
+#mute{position:fixed;right:8px;bottom:8px;padding:6px 10px;background:#0008;z-index:10}
 #sort{align-self:center;padding:6px 14px}
 #hand .t{width:44px;height:86px;cursor:pointer;opacity:.55;transition:transform .15s}
 #hand .t.ok{opacity:1;outline:3px solid #f2b632}#hand .t.ok:hover{transform:translateY(-6px)}
@@ -75,6 +80,8 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
   <button id="sort" onclick="organize()">Organizar</button>
   <div id="hand"></div>
 </div>
+<div id="banner"></div>
+<button id="mute"></button>
 <script>
 const URL_ = "https://ylvoimwrdxldjrjzknlo.supabase.co";
 const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlsdm9pbXdyZHhsZGpyanprbmxvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MzM1MDksImV4cCI6MjExMzIwOTUwOX0.DS4fH5g6wAM_hiMKJ3g-uYW0AcfGzBZt9DzNwHOgUTs";
@@ -122,16 +129,71 @@ async function send(action, extra) {
   try { apply(await api(action, extra)); chan.send({ type: "broadcast", event: "u", payload: {} }); }
   catch (e) { alert(e.message); }
 }
+// ---------- sons (gerados na hora, sem arquivos) ----------
+let ac = null, muted = get("dom_mute") === "1";
+const audio = () => { try { ac ||= new AudioContext(); if (ac.state === "suspended") ac.resume(); } catch {} return ac; };
+addEventListener("pointerdown", audio);
+const mute = () => $("mute").textContent = muted ? "🔇" : "🔊";
+$("mute").onclick = () => { muted = !muted; put("dom_mute", muted ? "1" : "0"); mute(); }; mute();
+function note(freq, at, dur, type = "triangle", vol = .25) {
+  if (muted || !audio()) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+const SOUNDS = {
+  toc: () => { note(190, 0, .09, "square", .3); note(950, 0, .03, "square", .15); },
+  passa: () => { note(260, 0, .12); note(180, .13, .18); },
+  busca: () => note(520, 0, .08, "sine"),
+  organiza: () => [0, 1, 2, 3, 4].forEach((i) => note(380 + i * 90, i * .07, .07, "sine", .18)),
+  bateu: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => note(f, i * .13, .25)),
+};
+
+function celebrate(title, sub) {
+  const b = $("banner"), colors = ["#f2b632", "#e5484d", "#3b82f6", "#22c55e", "#fff"];
+  b.innerHTML = `<b>${esc(title)}</b><span>${esc(sub)}</span>`;
+  b.animate([{ opacity: 0 }, { opacity: 1, offset: .08 }, { opacity: 1, offset: .85 }, { opacity: 0 }], 3200);
+  b.firstChild.animate([{ transform: "scale(.2) rotate(-12deg)" }, { transform: "scale(1.25) rotate(4deg)", offset: .6 }, { transform: "scale(1)" }], 700);
+  for (let i = 0; i < 40; i++) {
+    const c = document.createElement("i"); b.append(c);
+    c.style.cssText = `left:${Math.random() * 100}%;background:${colors[i % 5]}`;
+    c.animate([{ transform: "none" }, { transform: `translate(${Math.random() * 120 - 60}px,105vh) rotate(${Math.random() * 900}deg)` }], { duration: 1600 + Math.random() * 1400, delay: Math.random() * 400, fill: "forwards" });
+  }
+  SOUNDS.bateu();
+}
+
+// compara o estado anterior com o novo para tocar som e animar só o que mudou
+let landed = -1, last = "";
+function effects(a, b) {
+  const g = b.game, p = a?.game;
+  if (!g || !p) return;
+  if (g.chain.length > p.chain.length) {
+    landed = p.chain.length && String(g.chain[0]) === String(p.chain[0]) ? g.chain.length - 1 : 0;
+    SOUNDS.toc();
+  } else if (String(g.log) !== String(p.log)) {
+    const l = g.log.at(-1) || "";
+    if (l.endsWith("passa")) SOUNDS.passa(); else if (l.endsWith("busca")) SOUNDS.busca();
+  }
+  const bat = b.seats.findIndex((x, i) => x.tiles === 0 && a.seats[i]?.tiles > 0);
+  const o = !p.over && g.over, nm = (i) => b.seats[i].name;
+  if (o && b.settings.mode === "burrinho" && o.partidaEnd) celebrate("🐴 BURRINHO!", nm(o.loser));
+  else if (bat >= 0) celebrate("BATEU!", `${nm(bat)}${o && o.points ? ` · ${o.points} ponto(s)` : ""}`);
+  else if (o) celebrate("JOGO FECHADO!", o.winner >= 0 ? `${nm(o.winner)} levou` : "Empate");
+}
+
 function apply(s) {
   if (!code || (S && s.code === S.code && s.version < S.version)) return;
-  S = s; render();
+  const now = JSON.stringify([s.seats, s.game, s.settings, s.isHost]);
+  if (now === last) return void (S = s);
+  last = now; effects(S, s); S = s; render();
 }
 async function quit() {
   if (S.isHost && !confirm("Você criou a sala. Sair vai fechar a sala para todos. Sair?")) return;
   try { await api("leave"); chan.send({ type: "broadcast", event: "u", payload: {} }); } catch {}
   leave();
 }
-function leave() { clearInterval(timer); sb.removeChannel(chan); code = S = null; history.replaceState(0, "", location.pathname); $("lobby").hidden = true; $("home").hidden = false; }
+function leave() { last = ""; clearInterval(timer); sb.removeChannel(chan); code = S = null; history.replaceState(0, "", location.pathname); $("lobby").hidden = true; $("home").hidden = false; }
 function share() {
   const link = location.origin + location.pathname + "?sala=" + code;
   navigator.share ? navigator.share({ url: link }).catch(() => {}) : navigator.clipboard.writeText(link).then(() => alert("Link copiado!"));
@@ -189,7 +251,18 @@ function arrange(hand) {
   return best(0, -1)[1];
 }
 const key = (t) => [...t].sort().join();
-function organize() { order = arrange(S.game.hand); render(); }
+function organize() {
+  const where = () => new Map([...$("hand").children].map((el) => [el.dataset.k, [el.getBoundingClientRect(), el.dataset.top]]));
+  const from = where();
+  order = arrange(S.game.hand); render(); SOUNDS.organiza();
+  [...$("hand").children].forEach((el, i) => {
+    const old = from.get(el.dataset.k); if (!old) return;
+    const r = el.getBoundingClientRect(), dx = old[0].left - r.left, dy = old[0].top - r.top;
+    const turn = old[1] !== el.dataset.top ? 180 : 0;
+    el.animate([{ transform: `translate(${dx}px,${dy}px) rotate(${turn}deg)` }, { transform: `translate(${dx / 2}px,${dy / 2 - 22}px) rotate(${turn / 2}deg)`, offset: .5 }, { transform: "none" }],
+      { duration: 900, delay: i * 60, easing: "ease-in-out", fill: "backwards" });
+  });
+}
 const player = (s, i, g) => {
   const m = S.settings.mode, dupla = m === "duplas" ? `Dupla ${i % 2 ? "B" : "A"} · ` : "";
   const info = !g ? "" : m === "burrinho" ? `${s.tiles} pedras · 🐴 ${s.buch}` : `${s.tiles} pedras · ${s.score}/${g.target} pts · partidas ${s.wins} · buchudas ${s.buch}`;
@@ -223,6 +296,9 @@ function drawChain(chain) {
   const k = Math.min(1.6, (box.clientWidth - 16) / W);
   box.innerHTML = `<div style="width:${W * k}px;height:${h * k}px"><div style="position:relative;width:${W}px;height:${h}px;transform:scale(${k});transform-origin:0 0">` +
     ps.map((p, i) => `<div style="position:absolute;left:${p.left + shift}px;top:${p.top}px">${tile(p.t, p.v, i === 0 || i === ps.length - 1 ? "end" : "")}</div>`).join("") + "</div></div>";
+  const el = box.querySelectorAll(".t")[landed];
+  if (el) el.animate([{ transform: "translateY(90px) scale(1.8) rotate(25deg)", opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "scale(1.15)", offset: .8 }, { transform: "none" }], { duration: 600, easing: "ease-out" });
+  landed = -1;
 }
 function render() {
   const g = S.game, cfg = S.settings;
@@ -239,6 +315,7 @@ function render() {
   const rank = (t) => at(t) < 0 ? 99 : at(t);
   const view = g.hand.map((t, i) => [order[at(t)] || t, i]).sort((a, b) => rank(a[0]) - rank(b[0]));
   $("hand").innerHTML = view.map(([t, i]) => tile(t, true, g.moves.some((m) => m.i === i) ? "ok" : "")).join("");
+  [...$("hand").children].forEach((el, k) => { el.dataset.k = key(view[k][0]); el.dataset.top = view[k][0][0]; });
   [...$("hand").children].forEach((el, k) => el.onclick = () => {
     const i = view[k][1], ms = g.moves.filter((m) => m.i === i);
     if (ms.length === 1) send("play", ms[0]); else if (ms.length === 2) { pick = i; render(); }
