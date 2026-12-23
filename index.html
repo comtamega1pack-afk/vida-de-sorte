@@ -18,11 +18,18 @@ button{background:#f2b632;color:#222;font-weight:700;cursor:pointer}
 .p.turn{border-color:#f2b632}
 #table{flex:1;min-height:220px;background:radial-gradient(#197a52,#105c3d);border:8px solid #6b4226;border-radius:24px;padding:12px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:2px}
 #hand{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;min-height:92px}
-.t{display:flex;background:#fdfaf0;border-radius:6px;box-shadow:0 2px 4px #0008;padding:2px;width:58px;height:31px}
+body{--face:#f2e9d3;--dot:#111}
+.t{display:flex;background:var(--face);border-radius:6px;box-shadow:inset 0 0 3px #0005,0 2px 4px #0008;padding:2px;width:58px;height:31px}
 .t.v{flex-direction:column;width:31px;height:58px}
 .h{flex:1;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:2px}
-.h+.h{border-left:2px solid #999}.v .h+.h{border-left:0;border-top:2px solid #999}
-.h i{width:5px;height:5px;border-radius:50%;background:#1b1b1b;place-self:center}
+.h+.h{border-left:2px solid var(--dot)}.v .h+.h{border-left:0;border-top:2px solid var(--dot)}
+.h i{width:5px;height:5px;border-radius:50%;background:var(--dot);box-shadow:inset 0 1px 2px #0009;place-self:center}
+select{font:inherit;border:0;border-radius:8px;padding:8px}
+.small{font-size:.85rem;opacity:.85}
+#colors{display:flex;gap:8px;flex-wrap:wrap}
+#colors button{width:40px;height:40px;padding:0;background:var(--face);color:var(--dot);border:3px solid transparent;font-size:1.3rem}
+#colors button.sel{border-color:#f2b632}
+#sort{align-self:center;padding:6px 14px}
 #hand .t{width:44px;height:86px;cursor:pointer;opacity:.55;transition:transform .15s}
 #hand .t.ok{opacity:1;outline:3px solid #f2b632}#hand .t.ok:hover{transform:translateY(-6px)}
 #hand .h i{width:8px;height:8px}
@@ -35,6 +42,15 @@ button{background:#f2b632;color:#222;font-weight:700;cursor:pointer}
 <div id="home" class="col">
   <h1>DOMINÓ ONLINE</h1>
   <input id="name" maxlength="14" placeholder="Seu apelido">
+  <label>Modo <select id="mode">
+    <option value="classico">Dominó Clássico (6 pedras)</option>
+    <option value="duplas">Dominó em Duplas (2 x 2)</option>
+    <option value="burrinho">Burrinho</option>
+  </select></label>
+  <p id="rules" class="small"></p>
+  <label>Partidas <select id="total"></select></label>
+  <label><input type="checkbox" id="bots" checked> Completar com bots (4 jogadores)</label>
+  <span>Cor das pedras</span><div id="colors"></div>
   <button onclick="go('create')">Criar sala</button>
   <input id="code" maxlength="5" placeholder="Código da sala">
   <button onclick="go('join')">Entrar na sala</button>
@@ -44,8 +60,8 @@ button{background:#f2b632;color:#222;font-weight:700;cursor:pointer}
   <h1>Sala <span id="rc"></span></h1>
   <button onclick="share()">Copiar convite</button>
   <div id="list" class="players"></div>
-  <label><input type="checkbox" id="bots" checked> Completar com bots (4 jogadores)</label>
-  <button id="start" onclick="send('start',{bots:$('bots').checked})">Começar</button>
+  <p id="cfg"></p>
+  <button id="start" onclick="send('start')">Começar</button>
   <p id="wait">Esperando o dono da sala começar…</p>
   <button onclick="leave()">Voltar</button>
 </div>
@@ -54,6 +70,7 @@ button{background:#f2b632;color:#222;font-weight:700;cursor:pointer}
   <div id="table"></div>
   <div id="msg"></div>
   <div id="actions"></div>
+  <button id="sort" onclick="organize()">Organizar</button>
   <div id="hand"></div>
 </div>
 <script>
@@ -64,14 +81,14 @@ const $ = (id) => document.getElementById(id);
 const get = (k) => { try { return localStorage.getItem(k) } catch { return null } };
 const put = (k, v) => { try { localStorage.setItem(k, v) } catch {} };
 const token = get("dom_token") || crypto.randomUUID(); put("dom_token", token);
-let code = null, S = null, chan = null, timer = null, busy = false, pick = null, toast = "";
+let order = [], sortStep = 0, color = get("dom_color") || "marfim", code = null, S = null, chan = null, timer = null, busy = false, pick = null, toast = "";
 $("name").value = get("dom_name") || "";
 $("code").value = new URLSearchParams(location.search).get("sala") || "";
 
 async function api(action, extra = {}) {
   const r = await fetch(URL_ + "/functions/v1/domino", {
     method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY },
-    body: JSON.stringify({ action, token, code, name: $("name").value, ...extra }),
+    body: JSON.stringify({ action, token, code, name: $("name").value, mode: $("mode").value, total: $("total").value, bots: $("bots").checked, color, ...extra }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || "Erro de conexão");
@@ -114,31 +131,75 @@ const DOTS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 
 const half = (n) => `<span class="h">${[0,1,2,3,4,5,6,7,8].map((c) => DOTS[n].includes(c) ? "<i></i>" : "<b></b>").join("")}</span>`;
 const tile = (t, v, extra = "") => `<div class="t ${v ? "v" : ""} ${extra}">${half(t[0])}${half(t[1])}</div>`;
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const player = (s, i, g) => `<div class="p ${g && !g.over && g.turn === i ? "turn" : ""}">${s.bot ? "🤖" : s.away ? "📴" : "👤"} ${esc(s.name)}${i === S.me ? " (você)" : ""}${g ? ` · ${s.tiles} pedras · ${s.score} pts` : ""}</div>`;
+const COLORS = { marfim: ["#f2e9d3","#111"], branco: ["#fff","#111"], preto: ["#1d1d1f","#fff"], vermelho: ["#b3202a","#fff"], azul: ["#1d4fa8","#fff"], verde: ["#12805c","#fff"], roxo: ["#6b2fa0","#fff"], rosa: ["#f4a6c6","#111"], dourado: ["#d9ab3f","#111"] };
+const RULES = {
+  classico: "Sem buscar pedra. Partida até 6 pontos: simples 1, carroça 2, lá-e-lô 3, cruzada 4. Jogo fechado vale 1; empate dá +1 na próxima. Quem perde a partida fica buchudo.",
+  duplas: "Mesmas regras do Clássico, em duplas (jogadores frente a frente).",
+  burrinho: "Começa com 3 pedras e busca até ter jogo. Quem bate sai; o último pega 1 pedra a mais na próxima. Vira burrinho quem tiver a maioria das pedras quando o monte acabar.",
+};
+const NAMES = { classico: "Clássico", duplas: "Duplas", burrinho: "Burrinho" };
+const paint = (c) => { const [f, d] = COLORS[c] || COLORS.marfim; document.body.style.setProperty("--face", f); document.body.style.setProperty("--dot", d); };
+$("total").innerHTML = Array.from({ length: 10 }, (_, i) => `<option>${i + 1}</option>`).join("");
+$("mode").onchange = () => $("rules").textContent = RULES[$("mode").value]; $("mode").onchange();
+for (const [k, [f, d]] of Object.entries(COLORS)) {
+  const b = Object.assign(document.createElement("button"), { title: k, textContent: "⚂" });
+  b.style.cssText = `--face:${f};--dot:${d}`; if (k === color) b.className = "sel";
+  b.onclick = () => { color = k; put("dom_color", k); paint(k); [...$("colors").children].forEach((x) => x.className = x === b ? "sel" : ""); };
+  $("colors").append(b);
+}
+paint(color);
+
+const SORTS = [(a, b) => b[0] + b[1] - a[0] - a[1], (a, b) => Math.max(...b) - Math.max(...a) || Math.min(...b) - Math.min(...a), (a, b) => (b[0] === b[1]) - (a[0] === a[1]) || b[0] + b[1] - a[0] - a[1], (a, b) => Math.min(...a) - Math.min(...b) || Math.max(...a) - Math.max(...b)];
+// guarda a ordem escolhida pelas pedras, não pela posição
+function organize() {
+  const by = SORTS[sortStep++ % SORTS.length];
+  order = S.game.hand.slice().sort(by).map(String); render();
+}
+const player = (s, i, g) => {
+  const m = S.settings.mode, dupla = m === "duplas" ? `Dupla ${i % 2 ? "B" : "A"} · ` : "";
+  const info = !g ? "" : m === "burrinho" ? `${s.tiles} pedras · 🐴 ${s.buch}` : `${s.tiles} pedras · ${s.score}/${g.target} pts · partidas ${s.wins} · buchudas ${s.buch}`;
+  return `<div class="p ${g && !g.over && g.turn === i ? "turn" : ""}">${s.bot ? "🤖" : s.away ? "📴" : "👤"} ${esc(s.name)}${i === S.me ? " (você)" : ""}<br>${dupla}${info}</div>`;
+};
 
 function render() {
-  const g = S.game;
+  const g = S.game, cfg = S.settings;
+  paint(cfg.color);
   $("home").hidden = true; $("lobby").hidden = !!g; $("game").hidden = !g;
   $("players").innerHTML = $("list").innerHTML = S.seats.map((s, i) => player(s, i, g)).join("");
   $("rc").textContent = S.code;
+  $("cfg").textContent = `${NAMES[cfg.mode]} · ${cfg.total} partida(s) · ${cfg.bots ? "com bots" : "sem bots"}`;
   $("start").hidden = !S.isHost; $("wait").hidden = S.isHost;
   if (!g) return;
   $("table").innerHTML = g.chain.map((t) => tile(t, t[0] === t[1])).join("") || "Mesa vazia";
   const mine = !g.over && g.turn === S.me;
-  $("hand").innerHTML = g.hand.map((t, i) => tile(t, true, g.moves.some((m) => m.i === i) ? "ok" : "")).join("");
-  [...$("hand").children].forEach((el, i) => el.onclick = () => {
-    const ms = g.moves.filter((m) => m.i === i);
+  const rank = (t) => { const k = order.indexOf(String(t)); return k < 0 ? 99 : k; };
+  const view = g.hand.map((t, i) => [t, i]).sort((a, b) => rank(a[0]) - rank(b[0]));
+  $("hand").innerHTML = view.map(([t, i]) => tile(t, true, g.moves.some((m) => m.i === i) ? "ok" : "")).join("");
+  [...$("hand").children].forEach((el, k) => el.onclick = () => {
+    const i = view[k][1], ms = g.moves.filter((m) => m.i === i);
     if (ms.length === 1) send("play", ms[0]); else if (ms.length === 2) { pick = i; render(); }
   });
-  let msg = mine ? "Sua vez!" : `Vez de ${S.seats[g.turn].name}`, act = [];
-  if (g.stock) msg += ` · monte: ${g.stock}`;
-  if (mine && !g.moves.length) act.push([g.stock ? "Comprar" : "Passar", () => send("pass")]);
+  const nm = (i) => S.seats[i].name, burro = cfg.mode === "burrinho";
+  let msg = mine ? "Sua vez!" : `Vez de ${nm(g.turn)}`, act = [];
+  if (!g.hand.length && !g.over) msg = `Você bateu! Aguarde. ${msg}`;
+  msg += ` · partida ${g.partida}/${cfg.total}`;
+  if (burro) msg += ` · monte: ${g.stock}`;
+  if (g.bonus) msg += ` · vale +${g.bonus}`;
+  if (mine && !g.moves.length) act.push([burro && g.stock ? "Buscar pedra" : "Passar", () => send("pass")]);
   if (mine && pick !== null) act = [[`◀ Ponta ${g.ends[0]}`, () => send("play", { i: pick, side: "L" })], [`Ponta ${g.ends[1]} ▶`, () => send("play", { i: pick, side: "R" })]];
   if (g.over) {
-    const o = g.over, who = o.winner < 0 ? null : S.seats[o.winner].name;
-    msg = (o.blocked ? "Jogo trancado! " : "Bateu! ") + (who ? `${who} fez ${o.points} pontos.` : "Empate.");
-    if (g.champion >= 0) msg = `🏆 ${S.seats[g.champion].name} venceu a partida!`;
-    act = [[g.champion >= 0 ? "Jogar de novo" : "Próxima rodada", () => send("next")]];
+    const o = g.over, team = (i) => cfg.mode === "duplas" ? S.seats.filter((_, k) => k % 2 === i % 2).map((s) => s.name).join(" e ") : nm(i);
+    if (burro) msg = o.partidaEnd ? `🐴 ${nm(o.loser)} é o burrinho!` : `${nm(o.loser)} ficou por último e começa com 1 pedra a mais.`;
+    else if (o.winner < 0) msg = "Jogo fechado e empatado! A próxima vale 1 a mais.";
+    else {
+      msg = `${o.blocked ? "Jogo fechado!" : "Bateu!"} ${team(o.winner)} fez ${o.points} ponto(s).`;
+      if (o.partidaEnd) msg += ` Ganhou a partida${o.freed ? " e livrou uma buchuda!" : " — os outros ficaram buchudos 😂"}`;
+    }
+    if (g.end) {
+      const val = S.seats.map((s) => burro ? -s.buch : s.wins), best = Math.max(...val);
+      msg += ` 🏆 Fim: ${S.seats.filter((_, i) => val[i] === best).map((s) => s.name).join(" e ")} ${burro ? "se saiu melhor" : "venceu"}!`;
+    }
+    act = [[g.end ? "Jogar de novo" : o.partidaEnd ? "Próxima partida" : "Próxima rodada", () => send("next")]];
   }
   $("msg").textContent = toast || msg;
   $("actions").replaceChildren(...act.map(([label, fn]) => Object.assign(document.createElement("button"), { textContent: label, onclick: fn })));
