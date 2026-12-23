@@ -64,9 +64,21 @@ async function handle(b: any) {
       me = r.seats.push({ name: clean(b.name), token, bot: false, seen: now }) - 1;
       changed = true;
     }
+    // dono saiu (ou sumiu por 2 minutos): a sala fecha para todos
+    const boss = r.seats.find((x) => x.token === r.host)!;
+    if ((b.action === "leave" && token === r.host) || (token !== r.host && now - boss.seen > 120_000)) {
+      await db.from("domino_rooms").delete().eq("code", code);
+      if (b.action === "leave") return { closed: true };
+      throw new Bad("Sala não encontrada");
+    }
     if (now - r.seats[me].seen > 10_000) { r.seats[me].seen = now; changed = true; }
 
-    if (b.action === "start") {
+    if (b.action === "leave") {
+      // antes de começar libera a vaga; durante o jogo um bot assume
+      if (g) r.seats[me] = { ...r.seats[me], token: null, bot: true };
+      else r.seats.splice(me, 1);
+      changed = true;
+    } else if (b.action === "start") {
       if (r.seats[me].token !== r.host) throw new Bad("Só o dono da sala inicia");
       if (g) throw new Bad("A partida já começou");
       const want = cfg.bots ? 4 : r.seats.length;
@@ -89,11 +101,12 @@ async function handle(b: any) {
         r.moved_at = now; changed = true;
       }
     }
-    if (!changed) return view(r, me);
+    const reply = () => b.action === "leave" ? { closed: true } : view(r, me);
+    if (!changed) return reply();
     const { data } = await db.from("domino_rooms")
       .update({ seats: r.seats, game: r.game, moved_at: r.moved_at, version: r.version + 1, updated_at: new Date().toISOString() })
       .eq("code", code).eq("version", r.version).select("version");
-    if (data?.length) { r.version++; return view(r, me); }
+    if (data?.length) { r.version++; return reply(); }
   }
   throw new Bad("Sala ocupada, tente de novo");
 }
