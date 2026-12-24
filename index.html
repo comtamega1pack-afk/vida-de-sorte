@@ -35,6 +35,11 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
 #banner span{font-size:1.3rem;font-weight:700;text-shadow:0 2px 6px #000}
 #banner i{position:absolute;top:-20px;width:9px;height:14px}
 #mute{position:fixed;right:8px;bottom:8px;padding:6px 10px;background:#0008;z-index:10}
+#count{display:flex;flex-direction:column;gap:6px}
+#count>div{background:#0006;border-radius:10px;padding:6px 10px;border:2px solid transparent}
+#count>div.win{border-color:#f2b632}
+#count p,#count .row{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#count .t{width:44px;height:24px}#count .h i{width:4px;height:4px}
 #sort{align-self:center;padding:6px 14px}
 #hand .t{width:44px;height:86px;cursor:pointer;opacity:.55;transition:transform .15s}
 #hand .t.ok{opacity:1;outline:3px solid #f2b632}#hand .t.ok:hover{transform:translateY(-6px)}
@@ -76,6 +81,7 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
   <div id="players" class="players"></div>
   <div id="table"></div>
   <div id="msg"></div>
+  <div id="count"></div>
   <div id="actions"></div>
   <button id="sort" onclick="organize()">Organizar</button>
   <div id="hand"></div>
@@ -342,6 +348,9 @@ function render() {
     }
     act = [[g.end ? "Jogar de novo" : o.partidaEnd ? "Próxima partida" : "Próxima rodada", () => send("next")]];
   }
+  // jogo fechado: mostra as pedras e a soma de todo mundo
+  $("count").innerHTML = g.over?.blocked ? g.over.hands.map((h, i) =>
+    `<div class="${g.over.winner === i ? "win" : ""}"><b>${esc(nm(i))}: ${h.reduce((a, t) => a + t[0] + t[1], 0)}</b><span class="row">${h.map((t) => tile(t, false)).join("") || "bateu"}</span></div>`).join("") : "";
   $("msg").textContent = toast || msg;
   $("actions").replaceChildren(...act.map(([label, fn]) => Object.assign(document.createElement("button"), { textContent: label, onclick: fn })));
 }
