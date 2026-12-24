@@ -3,7 +3,7 @@ import { botMove, deal, drawOrPass, ends, Game, moves, play, TARGET, type Mode }
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info" };
-type Seat = { name: string; token: string | null; bot: boolean; seen: number };
+type Seat = { photo?: string; name: string; token: string | null; bot: boolean; seen: number };
 type Settings = { mode: Mode; total: number; bots: boolean; color: string };
 type Room = { settings: Settings; code: string; host: string; seats: Seat[]; game: Game | null; version: number; moved_at: number };
 const AWAY = 30_000;
@@ -15,6 +15,7 @@ const settings = (b: any): Settings => ({
   bots: !!b.bots,
   color: /^[a-z]{1,12}$/.test(b.color) ? b.color : "marfim",
 });
+const pic = (s: unknown) => typeof s === "string" && s.length < 20000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s) ? s : undefined;
 const clean = (s: unknown) => String(s ?? "").trim().slice(0, 14) || "Jogador";
 
 // Cada jogador recebe apenas a própria mão.
@@ -23,7 +24,7 @@ function view(r: Room, me: number) {
   return {
     settings: r.settings, code: r.code, version: r.version, me, isHost: r.seats[me].token === r.host,
     seats: r.seats.map((s, i) => ({
-      name: s.name, bot: s.bot, away: !s.bot && now - s.seen > AWAY,
+      name: s.name, photo: s.bot ? undefined : s.photo, bot: s.bot, away: !s.bot && now - s.seen > AWAY,
       tiles: g?.hands[i]?.length ?? 0, score: g?.scores[i] ?? 0,
       wins: g?.wins[i] ?? 0, buch: g?.buch[i] ?? 0,
     })),
@@ -42,7 +43,7 @@ async function handle(b: any) {
     await db.from("domino_rooms").delete().lt("updated_at", new Date(Date.now() - 86400_000).toISOString());
     for (let i = 0; i < 5; i++) {
       const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), (x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
-      const room = { settings: settings(b), code, host: token, seats: [{ name: clean(b.name), token, bot: false, seen: Date.now() }], game: null, version: 1, moved_at: Date.now() };
+      const room = { settings: settings(b), code, host: token, seats: [{ name: clean(b.name), photo: pic(b.photo), token, bot: false, seen: Date.now() }], game: null, version: 1, moved_at: Date.now() };
       const { error } = await db.from("domino_rooms").insert(room);
       if (!error) return view(room, 0);
     }
@@ -61,7 +62,7 @@ async function handle(b: any) {
       if (b.action !== "join") throw new Bad("Você não está nesta sala");
       if (g) throw new Bad("A partida já começou");
       if (r.seats.length >= 4) throw new Bad("Sala cheia");
-      me = r.seats.push({ name: clean(b.name), token, bot: false, seen: now }) - 1;
+      me = r.seats.push({ name: clean(b.name), photo: pic(b.photo), token, bot: false, seen: now }) - 1;
       changed = true;
     }
     // dono saiu (ou sumiu por 2 minutos): a sala fecha para todos

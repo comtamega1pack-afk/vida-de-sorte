@@ -14,8 +14,6 @@ button{background:#f2b632;color:#222;font-weight:700;cursor:pointer}
 #code{text-transform:uppercase}
 #game{width:100%;max-width:900px;display:flex;flex-direction:column;gap:10px;flex:1}
 .players{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-.p{background:#0006;border-radius:10px;padding:6px 10px;font-size:.85rem;border:2px solid transparent}
-.p.turn{border-color:#f2b632}
 #table{flex:1;min-height:220px;background:radial-gradient(#197a52,#105c3d);border:8px solid #6b4226;border-radius:24px;padding:8px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:2px}
 #hand{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;min-height:92px}
 body{--face:#f2e9d3;--dot:#111}
@@ -34,12 +32,24 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
 #banner b{font-size:2.6rem;color:#f2b632;text-shadow:0 4px 0 #000,0 0 24px #000}
 #banner span{font-size:1.3rem;font-weight:700;text-shadow:0 2px 6px #000}
 #banner i{position:absolute;top:-20px;width:9px;height:14px}
-#mute{position:fixed;right:8px;bottom:8px;padding:6px 10px;background:#0008;z-index:10}
+#mute{position:fixed;right:8px;top:8px;padding:6px 10px;background:#0008;z-index:10}
 #count{display:flex;flex-direction:column;gap:6px}
 #count>div{background:#0006;border-radius:10px;padding:6px 10px;border:2px solid transparent}
 #count>div.win{border-color:#f2b632}
 #count p,#count .row{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 #count .t{width:44px;height:24px}#count .h i{width:4px;height:4px}
+.av{width:48px;height:48px;border-radius:50%;background:#0007 center/cover;display:flex;align-items:center;justify-content:center;font-size:1.5rem;border:3px solid #fff5;flex:none}
+.pick{display:flex;align-items:center;gap:10px;cursor:pointer}
+#arena{position:relative;flex:1;display:flex;flex-direction:column}
+#arena #table{min-height:330px;padding:88px 8px}
+.p{display:flex;flex-direction:column;align-items:center;width:96px;font-size:.7rem;line-height:1.25;text-align:center;text-shadow:0 1px 3px #000}
+.p b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p.turn .av{border-color:#f2b632;animation:pulse 1s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #f2b632cc}100%{box-shadow:0 0 0 14px #f2b63200}}
+#players .p{position:absolute}
+.c0{left:4px;bottom:4px}.c1{left:4px;top:4px}.c2{right:4px;top:4px}.c3{right:4px;bottom:4px}
+#exit{align-self:flex-start;padding:4px 14px;font-size:.85rem}
+#game #msg{font-size:.95rem}
 #sort{align-self:center;padding:6px 14px}
 #hand .t{width:44px;height:86px;cursor:pointer;opacity:.55;transition:transform .15s}
 #hand .t.ok{opacity:1;outline:3px solid #f2b632}#hand .t.ok:hover{transform:translateY(-6px)}
@@ -53,6 +63,7 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
 <div id="home" class="col">
   <h1>DOMINÓ ONLINE</h1>
   <input id="name" maxlength="14" placeholder="Seu apelido">
+  <label class="pick"><span id="me" class="av">📷</span> Escolher sua foto<input type="file" id="photo" accept="image/*" hidden></label>
   <label>Modo <select id="mode">
     <option value="classico">Dominó Clássico (6 pedras)</option>
     <option value="duplas">Dominó em Duplas (2 x 2)</option>
@@ -77,9 +88,8 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
   <button onclick="quit()">Sair da sala</button>
 </div>
 <div id="game" hidden>
-  <button onclick="quit()">Sair da sala</button>
-  <div id="players" class="players"></div>
-  <div id="table"></div>
+  <button id="exit" onclick="quit()">Sair</button>
+  <div id="arena"><div id="table"></div><div id="players"></div></div>
   <div id="msg"></div>
   <div id="count"></div>
   <div id="actions"></div>
@@ -98,12 +108,23 @@ const put = (k, v) => { try { localStorage.setItem(k, v) } catch {} };
 const token = get("dom_token") || crypto.randomUUID(); put("dom_token", token);
 let order = [], color = get("dom_color") || "marfim", code = null, S = null, chan = null, timer = null, busy = false, pick = null, toast = "";
 $("name").value = get("dom_name") || "";
+let photo = get("dom_photo") || "";
+const showMe = () => { if (photo) { $("me").style.backgroundImage = `url(${photo})`; $("me").textContent = ""; } };
+showMe();
+$("photo").onchange = async (e) => {
+  try {
+    const img = await createImageBitmap(e.target.files[0]), side = Math.min(img.width, img.height);
+    const c = Object.assign(document.createElement("canvas"), { width: 96, height: 96 });
+    c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 96, 96);
+    photo = c.toDataURL("image/jpeg", .75); put("dom_photo", photo); showMe();
+  } catch { $("err").textContent = "Não consegui abrir essa foto."; }
+};
 $("code").value = new URLSearchParams(location.search).get("sala") || "";
 
 async function api(action, extra = {}) {
   const r = await fetch(URL_ + "/functions/v1/domino", {
     method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY },
-    body: JSON.stringify({ action, token, code, name: $("name").value, mode: $("mode").value, total: $("total").value, bots: $("bots").checked, color, ...extra }),
+    body: JSON.stringify({ action, token, code, name: $("name").value, ...(action === "create" || action === "join" ? { photo } : {}), mode: $("mode").value, total: $("total").value, bots: $("bots").checked, color, ...extra }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || "Erro de conexão");
@@ -269,10 +290,13 @@ function organize() {
       { duration: 900, delay: i * 60, easing: "ease-in-out", fill: "backwards" });
   });
 }
+const face = (s) => s.photo ? `<span class="av" style="background-image:url(${s.photo})"></span>` : `<span class="av">${s.bot ? "🤖" : "👤"}</span>`;
 const player = (s, i, g) => {
-  const m = S.settings.mode, dupla = m === "duplas" ? `Dupla ${i % 2 ? "B" : "A"} · ` : "";
-  const info = !g ? "" : m === "burrinho" ? `${s.tiles} pedras · 🐴 ${s.buch}` : `${s.tiles} pedras · ${s.score}/${g.target} pts · partidas ${s.wins} · buchudas ${s.buch}`;
-  return `<div class="p ${g && !g.over && g.turn === i ? "turn" : ""}">${s.bot ? "🤖" : s.away ? "📴" : "👤"} ${esc(s.name)}${i === S.me ? " (você)" : ""}<br>${dupla}${info}</div>`;
+  const m = S.settings.mode, dupla = m === "duplas" ? `Dupla ${i % 2 ? "B" : "A"}` : "";
+  const info = !g ? dupla : m === "burrinho" ? `${s.tiles} pedras · 🐴${s.buch}` : `${s.tiles} pedras · ${s.score}/${g.target}<br>${dupla ? dupla + " · " : ""}🏆${s.wins} 😂${s.buch}`;
+  // eu fico embaixo à esquerda; os outros seguem a ordem da vez pelos cantos
+  const corner = g ? `c${(i - S.me + 4) % 4}` : "";
+  return `<div class="p ${corner} ${g && !g.over && g.turn === i ? "turn" : ""}">${face(s)}<b>${s.away ? "📴 " : ""}${esc(s.name)}${i === S.me ? " (você)" : ""}</b><span>${info}</span></div>`;
 };
 
 // fila em cobrinha num tamanho fixo, igual em todos os aparelhos; só a escala muda
