@@ -50,12 +50,18 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
 .c0{left:4px;bottom:4px}.c1{left:4px;top:4px}.c2{right:4px;top:4px}.c3{right:4px;bottom:4px}
 #exit{align-self:flex-start;padding:4px 14px;font-size:.85rem}
 #game #msg{font-size:.95rem}
-#sort{align-self:center;padding:6px 14px}
 #hand .t{width:44px;height:86px;cursor:pointer;opacity:.55;transition:transform .15s}
 #hand .t.ok{opacity:1;outline:3px solid #f2b632}#hand .t.ok:hover{transform:translateY(-6px)}
 #hand .h i{width:8px;height:8px}
 #msg{text-align:center;min-height:1.4em;font-weight:600}
 #actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#tools{display:flex;gap:8px;justify-content:center}
+#tools button{padding:6px 14px}
+#tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;max-height:180px;overflow-y:auto;background:#0008;border-radius:12px;padding:8px}
+#tray button{padding:0;background:#000;aspect-ratio:1;overflow:hidden}
+#tray video{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.fig{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:8;display:flex;flex-direction:column;align-items:center;gap:4px;text-shadow:0 1px 3px #000;font-weight:700}
+.fig video{width:min(56vw,220px);max-height:40dvh;border-radius:16px;box-shadow:0 6px 24px #000a}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -93,7 +99,8 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
   <div id="msg"></div>
   <div id="count"></div>
   <div id="actions"></div>
-  <button id="sort" onclick="organize()">Organizar</button>
+  <div id="tools"><button onclick="organize()">Organizar</button><button id="figs" hidden>😄 Figurinhas</button></div>
+  <div id="tray" hidden></div>
   <div id="hand"></div>
 </div>
 <div id="banner"></div>
@@ -137,7 +144,7 @@ async function go(action) {
 }
 function enter(s) {
   code = s.code; history.replaceState(0, "", "?sala=" + code);
-  chan = sb.channel("dom:" + code).on("broadcast", { event: "u" }, () => sync()).subscribe();
+  chan = sb.channel("dom:" + code).on("broadcast", { event: "u" }, () => sync()).on("broadcast", { event: "fig" }, ({ payload }) => showFig(payload.fig, payload.seat)).subscribe();
   timer = setInterval(sync, 1200);
   apply(s);
 }
@@ -190,6 +197,42 @@ function celebrate(title, sub) {
   SOUNDS.bateu();
 }
 
+// ---------- figurinhas com áudio (arquivos em figurinhas/) ----------
+let stickers = [], lastFig = 0;
+const figURL = (f) => "figurinhas/" + encodeURIComponent(f);
+const closeFig = () => document.querySelector(".fig")?.remove();
+function showFig(fig, seat) {
+  const who = S?.seats[seat];
+  if (!who || !stickers.includes(fig)) return; // só toca arquivos que estão na lista
+  closeFig();
+  const box = Object.assign(document.createElement("div"), { className: "fig" });
+  const v = Object.assign(document.createElement("video"), { src: figURL(fig), playsInline: true, muted });
+  box.append(v, Object.assign(document.createElement("span"), { textContent: who.name }));
+  document.body.append(box);
+  v.onended = v.onerror = () => box.remove();
+  box.onclick = () => { if (v.muted && !muted) v.muted = false; else box.remove(); };
+  setTimeout(() => box.remove(), 10000);
+  // se o celular bloquear o som, toca mudo; um toque liga o áudio
+  v.play().catch(() => { v.muted = true; box.lastChild.textContent += " · toque para ouvir"; v.play().catch(() => box.remove()); });
+}
+function sendFig(fig) {
+  $("tray").hidden = true;
+  if (Date.now() - lastFig < 4000) return;
+  lastFig = Date.now();
+  showFig(fig, S.me);
+  chan.send({ type: "broadcast", event: "fig", payload: { fig, seat: S.me } });
+}
+$("figs").onclick = () => {
+  const t = $("tray"); t.hidden = !t.hidden;
+  if (t.hidden || t.children.length) return;
+  t.append(...stickers.map((f) => {
+    const b = Object.assign(document.createElement("button"), { title: f, onclick: () => sendFig(f) });
+    b.append(Object.assign(document.createElement("video"), { src: figURL(f) + "#t=0.1", preload: "metadata", muted: true, playsInline: true }));
+    return b;
+  }));
+};
+fetch("figurinhas/lista.json", { cache: "no-cache" }).then((r) => r.json()).then((l) => { stickers = l; $("figs").hidden = !l.length; }).catch(() => {});
+
 // compara o estado anterior com o novo para tocar som e animar só o que mudou
 let landed = -1, last = "";
 function effects(a, b) {
@@ -220,7 +263,7 @@ async function quit() {
   try { await api("leave"); chan.send({ type: "broadcast", event: "u", payload: {} }); } catch {}
   leave();
 }
-function leave() { last = ""; clearInterval(timer); sb.removeChannel(chan); code = S = null; history.replaceState(0, "", location.pathname); $("lobby").hidden = true; $("home").hidden = false; }
+function leave() { closeFig(); $("tray").hidden = true; last = ""; clearInterval(timer); sb.removeChannel(chan); code = S = null; history.replaceState(0, "", location.pathname); $("lobby").hidden = true; $("home").hidden = false; }
 function share() {
   const link = location.origin + location.pathname + "?sala=" + code;
   navigator.share ? navigator.share({ url: link }).catch(() => {}) : navigator.clipboard.writeText(link).then(() => alert("Link copiado!"));
