@@ -60,8 +60,9 @@ select{font:inherit;border:0;border-radius:8px;padding:8px}
 #tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;max-height:180px;overflow-y:auto;background:#0008;border-radius:12px;padding:8px}
 #tray button{padding:0;background:#000;aspect-ratio:1;overflow:hidden}
 #tray video{width:100%;height:100%;object-fit:cover;pointer-events:none}
-.fig{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:8;display:flex;flex-direction:column;align-items:center;gap:4px;text-shadow:0 1px 3px #000;font-weight:700}
-.fig video{width:min(56vw,220px);max-height:40dvh;border-radius:16px;box-shadow:0 6px 24px #000a}
+.fig{position:absolute;z-index:8;width:92px;display:flex;flex-direction:column;align-items:center;font-size:.7rem;font-weight:700;text-align:center;text-shadow:0 1px 3px #000}
+.fig video{width:92px;max-height:110px;border-radius:12px;box-shadow:0 3px 12px #000a}
+.f0{left:100px;bottom:12px}.f1{left:100px;top:12px}.f2{right:100px;top:12px}.f3{right:100px;bottom:12px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -205,10 +206,10 @@ function showFig(fig, seat) {
   const who = S?.seats[seat];
   if (!who || !stickers.includes(fig)) return; // só toca arquivos que estão na lista
   closeFig();
-  const box = Object.assign(document.createElement("div"), { className: "fig" });
+  const box = Object.assign(document.createElement("div"), { className: `fig f${(seat - S.me + 4) % 4}` });
   const v = Object.assign(document.createElement("video"), { src: figURL(fig), playsInline: true, muted });
   box.append(v, Object.assign(document.createElement("span"), { textContent: who.name }));
-  document.body.append(box);
+  $("arena").append(box);
   v.onended = v.onerror = () => box.remove();
   box.onclick = () => { if (v.muted && !muted) v.muted = false; else box.remove(); };
   setTimeout(() => box.remove(), 10000);
